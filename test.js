@@ -1,0 +1,21 @@
+const a=require('assert'),fs=require('fs'),m=require('./match.js');
+const L=new Function(fs.readFileSync(__dirname+'/data.js','utf8')+';return PROGRAMMES')();
+const now=new Date(2026,11,29),p={nat:'Bangladesh',age:24,level:'master',field:'computing',grade:3.2,best:4,pass:2,studied:'other',taught:true,years:2,ielts:0,toefl:0,gre:false,docs:{transcript:1,degree:1,moi:1},countries:[...new Set(L.map(x=>x.country))]};
+const st=(id,q={})=>m.match(L.find(x=>x.id===id),{...p,...q}).status;
+a.equal(m.germanGrade(3.2,4,2),2.2);a.equal(m.germanGrade(2.3,1,4),2.3);a.equal(m.germanGrade(5,5,1),1);a.equal(m.germanGrade(1,4,2),null);
+a.equal(st('passau-cs'),'ready');a.equal(st('passau-cs',{docs:{transcript:1,degree:1}}),'fix');a.equal(st('passau-cs',{grade:2.5}),'ask');
+a.equal(st('saarland-cs'),'fix');a.equal(st('saarland-cs',{grade:2.9}),'no');
+a.equal(st('siegen-mech',{grade:2.5}),'no');
+a.equal(st('great-kent'),'no');a.equal(st('great-glasgow'),'ask');
+a.equal(st('sweden-si',{years:1}),'no');a.equal(st('turkiye',{age:30,docs:{transcript:1,degree:1,passport:1}}),'no');a.equal(st('turkiye',{field:'health'}),'no');
+a.equal(st('em-ediss'),'fix');a.equal(st('em-ediss',{ielts:6.5}),'ready');
+a.equal(m.search(L,p,new Date(2027,0,13)).some(x=>x.s.id==='em-ediss'),false);
+a.deepEqual(m.readGrade('Semester GPA: 3.10 ... Cumulative GPA: 3.42 / 4.00'),{grade:3.42,best:4});
+a.deepEqual(m.readGrade('CGPA 4.21 out of 5.0'),{grade:4.21,best:5});a.deepEqual(m.readGrade('Overall percentage: 71.5%'),{grade:71.5,best:100});a.equal(m.readGrade('hello'),null);
+const R=(id,q={})=>m.match(L.find(x=>x.id===id),{...p,...q});
+a.equal(R('passau-cs').route,'letter');a.equal(R('saarland-cs').noIelts,false);a.equal(R('passau-cs',{taught:false}).noIelts,false);a.equal(R('passau-cs',{ielts:7}).noIelts,true);
+a.equal(R('great-shu',{nat:'Nigeria',taught:false,docs:{transcript:1,degree:1,waec:1}}).route,'waec');a.equal(R('sweden-si',{nat:'Kenya'}).route,'exempt');a.equal(R('em-maia').route,'letter');
+for(const s of L){a.ok(s.later||s.deadline===null||/^2027-\d\d-\d\d$/.test(s.deadline),s.id);a.ok(s.url.startsWith('https://'));for(const l of s.levels)m.match(s,{...p,level:l})}
+a.equal(m.search(L,{...p,level:'phd'},now).length,3);
+a.equal(new Set(L.map(x=>x.id)).size,L.length);
+console.log('all passed',L.length,'entries;',m.search(L,p,now).map(x=>x.s.id+':'+x.status).join(' '));

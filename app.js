@@ -46,14 +46,19 @@ const left = d => d < 0 ? 'Closed' : d === 0 ? 'Closes today' : d === 1 ? 'day l
 const day = iso => `${+iso.slice(8)} ${MON[iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
 const where = s => s.region === 'Erasmus Mundus' ? s.uni + (s.uni === s.region ? ', several countries in Europe' : ', Erasmus Mundus') : s.uni + ', ' + (s.region === 'Nationwide' ? s.country : s.region + (s.uni === s.region ? '' : ', ' + s.country));
 let opened = new Set();
+// Amber under 7 days, red once closed
+const urge = d => d === null ? '' : d < 0 ? 'gone' : d < 7 ? 'hot' : '';
+// One block per rule: met, to confirm, missing, not met
+const strip = checks => `<span class="strip" aria-hidden="true">${['ok', 'ask', 'fix', 'no'].flatMap(k => checks.filter(c => c.state === k).map(() => `<i class="${k === 'ok' ? 'ready' : k}"></i>`)).join('')}</span>`;
 function card({ s, days, status, checks, route }) {
   const open = checks.filter(c => c.state !== 'ok').sort((a, b) => 'no fix ask'.indexOf(a.state) - 'no fix ask'.indexOf(b.state)), ok = checks.filter(c => c.state === 'ok');
   const wait = s.opens ? daysLeft(s.opens) : 0, on = saved.includes(s.id), n = k => open.filter(c => c.state === k).length;
   const sum = [n('no') && `${n('no')} not met`, n('fix') && `${n('fix')} missing`, n('ask') && `${n('ask')} to confirm`, `${ok.length} met`].filter(Boolean).join(', ');
+  const canApply = ['ready', 'ask'].includes(status) && !s.later && wait <= 0 && !(days < 0);
   const why = open.find(c => c.state === (status === 'no' ? 'no' : 'fix'));
-  return `<article id="p-${s.id}">${pic(scene(s), THUMB)}<div><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${ROUTES[route]}</p>${why ? `<p class="tag ${why.state}">${esc(why.text)}</p>` : ''}</div>
-<div class="when">${days === null ? `<b>${s.later ? 'Opens later' : 'Open now'}</b>` : `${days > 0 ? `<p class="num ${days <= 21 ? 'hot' : ''}">${days}</p>` : ''}<span class="${days <= 21 ? 'hot' : ''}">${left(days)}</span><span>${day(s.deadline)}</span>`}</div>
-<div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button><a href="${esc(s.url)}" target="_blank" rel="noopener">Official page</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink({ s, days }))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}</div>
+  return `<article id="p-${s.id}">${pic(scene(s), THUMB)}<div><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${ROUTES[route]}</p>${why ? `<p class="why ${why.state}">${esc(why.text)}</p>` : ''}${strip(checks)}</div>
+<div class="when">${days === null ? `<b class="${s.later ? '' : 'live'}">${s.later ? 'Opens later' : 'Open now'}</b>` : `${days > 0 ? `<p class="num ${urge(days)}">${days}</p>` : ''}<span class="${urge(days)}">${left(days)}</span><span>${day(s.deadline)}</span>`}</div>
+<div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button><a class="${canApply ? 'btn' : ''}" href="${esc(s.url)}" target="_blank" rel="noopener">${canApply ? 'Apply on official site' : 'Official page'}</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink({ s, days }))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}</div>
 <details data-id="${s.id}" ${opened.has(s.id) ? 'open' : ''}><summary>Rules: ${sum}</summary><ul>${[...open, ...ok].map(item).join('')}</ul><p class="soft small">${esc([wait > 0 ? `Opens ${day(s.opens)}.` : '', s.later, s.dateNote, ...(s.notes || []), s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' '))}</p></details></article>`;
 }
 
@@ -95,12 +100,12 @@ function draw() {
   if (find) { const x = fit(bookmarks(PROGRAMMES, [find], p)[0], p); $('head').textContent = 'Closing soon'; $('sub').textContent = touched ? 'Checked against your details.' : 'Checked against an example student. Enter your details to see where you stand.'; $('list').innerHTML = card(x); }
 
   // Bookmarks
-  const marks = bookmarks(PROGRAMMES, saved, p).map(x => fit(x, p)), dated = marks.filter(x => x.days !== null && x.days >= 0), soon = dated.filter(x => x.days <= 7);
+  const marks = bookmarks(PROGRAMMES, saved, p).map(x => fit(x, p)), dated = marks.filter(x => x.days !== null && x.days >= 0), soon = dated.filter(x => x.days < 7);
   $('navCount').hidden = !marks.length; $('navCount').textContent = marks.length;
   $('bHead').textContent = marks.length ? `${marks.length} ${marks.length === 1 ? 'bookmark' : 'bookmarks'}` : 'My bookmarks';
   $('bSub').textContent = dated.length ? `Next deadline: ${dated[0].s.name}, ${dated[0].days === 0 ? 'today' : dated[0].days === 1 ? 'tomorrow' : `in ${dated[0].days} days`}.` : 'Keep the scholarships you like here, nearest deadline first.';
   $('soon').hidden = !soon.length;
-  $('soon').innerHTML = `<strong>Apply now. ${soon.length} of your bookmarks ${soon.length === 1 ? 'closes' : 'close'} within a week.</strong><ul>${soon.map(x => `<li><a href="${esc(x.s.url)}" target="_blank" rel="noopener">${esc(x.s.name)}</a>, ${esc(x.s.uni)}: ${x.days ? x.days + ' ' + left(x.days) : 'closes today'}</li>`).join('')}</ul>`;
+  $('soon').innerHTML = `<strong>Apply now. ${soon.length} of your bookmarks ${soon.length === 1 ? 'closes' : 'close'} in less than 7 days.</strong><ul>${soon.map(x => `<li><a href="${esc(x.s.url)}" target="_blank" rel="noopener">${esc(x.s.name)}</a>, ${esc(x.s.uni)}: ${x.days ? x.days + ' ' + left(x.days) : 'closes today'}</li>`).join('')}</ul>`;
   $('remind').hidden = !dated.length;
   $('remindText').textContent = `Get reminded 1 week before, 3 days before and on the last day for ${dated.length === 1 ? 'your bookmark' : `all ${dated.length} bookmarks`} with a date.`;
   $('mailMe').textContent = !user ? 'Email me reminders' : user.remind ? 'Email reminders are on' : 'Turn on email reminders';
@@ -114,7 +119,7 @@ function draw() {
   $('face').innerHTML = user ? esc(user.email[0].toUpperCase()) : icon('account');
   $('nudgeT').textContent = user ? user.remind ? 'On. We email you before your bookmarks close.' : 'Off. Turn them on so you never miss a date.' : 'Sign in and we email you before your bookmarks close.';
   $('nudgeB').textContent = user ? 'Open my account' : 'Sign in';
-  $('bell').classList.toggle('on', soon.length > 0); $('bell').setAttribute('aria-label', soon.length ? `${soon.length} of your bookmarks close within a week` : 'My bookmarks');
+  $('bell').classList.toggle('on', soon.length > 0); $('bell').setAttribute('aria-label', soon.length ? `${soon.length} of your bookmarks close in less than 7 days` : 'My bookmarks');
   if (user) { $('who').textContent = user.email; $('mailOn').checked = user.remind; }
 }
 function timeline(show) {
@@ -129,7 +134,7 @@ const NEXT = PROGRAMMES.map(s => current(s)).filter(s => s.deadline && !s.later 
 let slide = 0;
 function turn() {
   const s = NEXT[slide], d = s && daysLeft(s.deadline);
-  $('slide').innerHTML = s ? `<div><h2>${esc(s.name)}</h2><p>${esc(where(s))}</p><button type="button" class="btn pink" data-find="${s.id}">View details</button></div><div class="days">${pic(scene(s))}<p><b>${d || 'Today'}</b>${d ? left(d) : 'last day'}</p></div>` : '<div><h2>No dated deadlines right now</h2></div>';
+  $('slide').innerHTML = s ? `<div><h2>${esc(s.name)}</h2><p>${esc(where(s))}</p><button type="button" class="btn" data-find="${s.id}">View details</button></div><div class="days">${pic(scene(s))}<p class="${urge(d)}"><b>${d || 'Today'}</b>${d ? left(d) : 'last day'}</p></div>` : '<div><h2>No dated deadlines right now</h2></div>';
 }
 $('more').onclick = () => { slide = (slide + 1) % NEXT.length; turn(); };
 $('more').hidden = NEXT.length < 2; turn();
@@ -138,7 +143,7 @@ function home(all, live, p) {
   const open = all.filter(x => !x.later && ['ready', 'ask'].includes(x.status)), top = [...open].sort((a, b) => (a.status === 'ask') - (b.status === 'ask') || !a.s.funded - !b.s.funded).slice(0, 3);
   $('heroB').textContent = touched ? 'Update my details' : 'Enter my details';
   $('mineH').textContent = touched ? `Your matches (${live})` : `Matches for an example student (${live})`;
-  $('mine').innerHTML = top.map(x => `<button type="button" data-find="${x.s.id}"><span class="tag ${x.status}">${NAMES[x.status]}</span><h3>${esc(x.s.name)}</h3><b>${esc(x.s.money)}</b><span class="uni">${pic(scene(x.s), THUMB)}<span>${esc(x.s.uni)}<em class="${x.days !== null && x.days <= 21 ? 'hot' : ''}">${due(x)}</em></span></span></button>`).join('') || '<p class="panel">No matches yet. Add more places in My details.</p>';
+  $('mine').innerHTML = top.map(x => `<button type="button" data-find="${x.s.id}"><span class="tag ${x.status}">${NAMES[x.status]}</span><h3>${esc(x.s.name)}</h3><b>${esc(x.s.money)}</b>${strip(x.checks)}<span class="uni">${pic(scene(x.s), THUMB)}<span>${esc(x.s.uni)}<em class="${urge(x.days)}">${due(x)}</em></span></span></button>`).join('') || '<p class="panel">No matches yet. Add more places in My details.</p>';
   const free = all.filter(x => x.noIelts && x.status !== 'no').sort((a, b) => a.later - b.later || (a.status === 'fix') - (b.status === 'fix')).slice(0, 5);
   $('freeT').textContent = free.length ? `${touched ? 'You' : 'This student'} can prove English another way here.` : 'None found for these details. Add an English proficiency letter if your school was taught in English.';
   $('free').innerHTML = free.map(x => `<li><button type="button" data-find="${x.s.id}">${pic(scene(x.s), THUMB)}<span><b>${esc(x.s.name)}</b><small>${esc(x.s.uni)}</small></span><i>${icon('go')}</i></button></li>`).join('');

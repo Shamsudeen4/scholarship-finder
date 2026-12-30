@@ -19,8 +19,10 @@ const tick = (id, text, on) => `<label><input type="checkbox" id="${id}" ${on ? 
 $('docs').innerHTML = Object.entries(DOCS).map(([k, t]) => tick('d-' + k, t, ['transcript','degree','passport','moi'].includes(k))).join('');
 $('countries').innerHTML = COUNTRIES.map((c, i) => tick('c-' + i, c, true)).join('');
 $('continents').innerHTML = Object.keys(SCENES).map(c => `<button type="button" data-go="${c}">${c}</button>`).join('');
-$('arcade').innerHTML = Object.entries(SCENES).map(([c, k]) => { const n = PROGRAMMES.filter(s => CONTINENTS[c].includes(s.country)).length;
-  return `<button type="button" data-go="${c}"><span><b>${c}</b><small>${n} ${n === 1 ? 'programme' : 'programmes'}</small></span><svg viewBox="0 0 236 322" aria-hidden="true"><path fill="#7a1b43" d="M0 322V118A118 118 0 0 1 236 118V322Z"/><path fill="#8f2a54" d="M0 322V118A118 118 0 0 1 118 0V10A108 108 0 0 0 10 118V322Z"/><path fill="#35071b" d="M10 322V118A108 108 0 0 1 226 118V322Z"/><g clip-path="url(#arch)" transform="translate(12 22)"><g class="sc"><use href="#s-${k}" width="200" height="300"/></g><path fill="#35071b" opacity=".3" d="M0 300V100A100 100 0 0 1 200 100A94 88 0 0 0 13 114V300Z"/></g></svg></button>`; }).join('');
+const pic = (k, box = '3 119 194 146') => `<svg viewBox="${box}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#s-${k}" width="200" height="300"/></svg>`, THUMB = '26 112 154 154';
+const icon = k => `<svg aria-hidden="true"><use href="#i-${k}"/></svg>`;
+$('dest').innerHTML = Object.entries(SCENES).map(([c, k]) => { const n = PROGRAMMES.filter(s => CONTINENTS[c].includes(s.country)).length;
+  return `<button type="button" data-go="${c}">${pic(k, "2 62 196 226")}<span><b>${c}</b>${n} ${n === 1 ? 'programme' : 'programmes'}</span></button>`; }).join('');
 $('place').innerHTML = '<option value="all">Everywhere</option>' + Object.keys(SCENES).map(c => `<option>${c}</option>`).join('') + '<option value="own">My own choice</option>';
 $('nat').value = 'Bangladesh';
 if (!window.claude) { $('scan').textContent = 'Optional. Choose a PDF and we fill in your grade for you to check. It is read on your device and never uploaded.'; $('file').accept = '.pdf,.txt'; }
@@ -49,7 +51,7 @@ function card({ s, days, status, checks, route }) {
   const wait = s.opens ? daysLeft(s.opens) : 0, on = saved.includes(s.id), n = k => open.filter(c => c.state === k).length;
   const sum = [n('no') && `${n('no')} not met`, n('fix') && `${n('fix')} missing`, n('ask') && `${n('ask')} to confirm`, `${ok.length} met`].filter(Boolean).join(', ');
   const why = open.find(c => c.state === (status === 'no' ? 'no' : 'fix'));
-  return `<article id="p-${s.id}"><svg viewBox="0 0 200 300" aria-hidden="true"><use href="#s-${scene(s)}"/></svg><div><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${ROUTES[route]}</p>${why ? `<p class="tag ${why.state}">${esc(why.text)}</p>` : ''}</div>
+  return `<article id="p-${s.id}">${pic(scene(s), THUMB)}<div><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${ROUTES[route]}</p>${why ? `<p class="tag ${why.state}">${esc(why.text)}</p>` : ''}</div>
 <div class="when">${days === null ? `<b>${s.later ? 'Opens later' : 'Open now'}</b>` : `${days > 0 ? `<p class="num ${days <= 21 ? 'hot' : ''}">${days}</p>` : ''}<span class="${days <= 21 ? 'hot' : ''}">${left(days)}</span><span>${day(s.deadline)}</span>`}</div>
 <div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button><a href="${esc(s.url)}" target="_blank" rel="noopener">Official page</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink({ s, days }))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}</div>
 <details data-id="${s.id}" ${opened.has(s.id) ? 'open' : ''}><summary>Rules: ${sum}</summary><ul>${[...open, ...ok].map(item).join('')}</ul><p class="soft small">${esc([wait > 0 ? `Opens ${day(s.opens)}.` : '', s.later, s.dateNote, ...(s.notes || []), s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' '))}</p></details></article>`;
@@ -69,6 +71,7 @@ function draw() {
   let all = search(PROGRAMMES, p);
   const count = (l, k) => l.filter(x => !x.later && x.status === k).length, live = count(all, 'ready') + count(all, 'ask');
   $('liveN').textContent = live; $('liveT').textContent = `${live === 1 ? 'scholarship or course you' : 'scholarships and courses you'} can apply to, or likely can`;
+  home(all, live, p);
   const regions = [...new Set(all.map(x => x.s.region))].filter(r => r !== 'Nationwide').sort(), r0 = $('region').value;
   $('region').innerHTML = '<option value="">All states and regions</option>' + regions.map(r => `<option>${r}</option>`).join('');
   $('region').value = regions.includes(r0) ? r0 : '';
@@ -77,11 +80,14 @@ function draw() {
   const later = all.filter(x => x.later); all = all.filter(x => !x.later);
   const n = k => count(all, k), good = n('ready') + n('ask');
   $('head').textContent = good ? `${n('ready')} ready, ${n('ask')} likely` : 'No matches yet';
-  $('sub').textContent = good ? `You meet every rule we found for ${n('ready')}. ${n('ask')} more ${n('ask') === 1 ? 'looks' : 'look'} possible, with details to confirm.` : 'Try more places or clear a filter.';
+  if (q && !good && all.length + later.length) $('head').textContent = 'Search results';
+  $('sub').textContent = q && !good && all.length + later.length ? 'Found, but not one you can apply to yet. See why below.' : good ? `You meet every rule we found for ${n('ready')}. ${n('ask')} more ${n('ask') === 1 ? 'looks' : 'look'} possible, with details to confirm.` : 'Try more places or clear a filter.';
   const T = { open: ['Can apply or likely', good], fix: [NAMES.fix, n('fix')], later: ['Opens later', later.length], no: [NAMES.no, n('no')] };
+  // A search opens the tab that holds its results
+  if (q && !find && !T[tab][1]) tab = Object.keys(T).find(k => T[k][1]) || tab;
   $('tabs').innerHTML = Object.entries(T).map(([k, [t, c]]) => `<button type="button" id="tab-${k}" data-tab="${k}" aria-pressed="${k === tab}">${t} <span>${c}</span></button>`).join('');
   const show = tab === 'later' ? later : all.filter(x => tab === 'open' ? ['ready', 'ask'].includes(x.status) : x.status === tab);
-  $('list').innerHTML = page !== 'matches' ? '' : show.map(card).join('') || `<div class="empty"><p>${!p.countries.length ? 'You have not picked any country yet.' : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more places, or look under “Something missing”.'}</p><button type="button" class="btn" data-go="all">Search everywhere</button></div>`;
+  $('list').innerHTML = page !== 'matches' ? '' : show.map(card).join('') || `<div class="empty"><p>${q ? `Nothing found for “${esc($('q').value.trim())}” with your level, course and places.` : !p.countries.length ? 'You have not picked any country yet.' : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more places, or look under “Something missing”.'}</p>${q && $('place').value === 'all' ? '<button type="button" class="btn" data-go="clear">Clear the search</button>' : '<button type="button" class="btn" data-go="all">Search everywhere</button>'}</div>`;
   $('foot').textContent = `${PROGRAMMES.length} programmes in the database, last checked ${CHECKED}.`;
 
   // One programme opened from the home page
@@ -104,18 +110,40 @@ function draw() {
   // Account
   $('join').hidden = !!user; $('member').hidden = !user; $('offline').hidden = online;
   $('navAcc').textContent = user ? 'Account' : 'Sign in';
+  $('chipN').textContent = user ? user.email.split('@')[0] : touched ? 'My details' : 'Example student';
+  $('face').innerHTML = user ? esc(user.email[0].toUpperCase()) : icon('account');
+  $('nudgeT').textContent = user ? user.remind ? 'On. We email you before your bookmarks close.' : 'Off. Turn them on so you never miss a date.' : 'Sign in and we email you before your bookmarks close.';
+  $('nudgeB').textContent = user ? 'Open my account' : 'Sign in';
+  $('bell').classList.toggle('on', soon.length > 0); $('bell').setAttribute('aria-label', soon.length ? `${soon.length} of your bookmarks close within a week` : 'My bookmarks');
   if (user) { $('who').textContent = user.email; $('mailOn').checked = user.remind; }
 }
 function timeline(show) {
   const now = new Date(), end = Math.max(60, ...show.map(x => x.days)) + 8, used = {};
   let months = '';
   for (let i = 1; i < 13; i++) { const f = new Date(now.getFullYear(), now.getMonth() + i, 1), x = Math.round((f - now) / 864e5) + 1; if (x < end) months += `<span style="left:${x / end * 100}%">${MON[f.getMonth()]}</span>`; }
-  $('time').hidden = show.length < 2;
+  $('timeBox').hidden = show.length < 2;
   $('time').innerHTML = months + show.map(x => { const b = Math.round(x.days / end * 30), k = used[b] = (used[b] ?? -1) + 1; return `<button type="button" class="${x.status}" data-to="p-${x.s.id}" style="left:${x.days / end * 100}%;bottom:${7 + k * 20}px" title="${esc(x.s.name)}" aria-label="${esc(x.s.name)}, ${x.days} ${left(x.days)}"></button>`; }).join('');
   $('time').style.height = 26 + 20 * Math.max(1, ...Object.values(used).map(v => v + 1)) + 'px';
 }
 const NEXT = PROGRAMMES.map(s => current(s)).filter(s => s.deadline && !s.later && daysLeft(s.deadline) >= 0).sort((a, b) => a.deadline.localeCompare(b.deadline)).slice(0, 5);
-$('next').innerHTML = NEXT.map(s => { const d = daysLeft(s.deadline); return `<li><button type="button" data-find="${s.id}"><span><b class="num hot">${d || 'Today'}</b><span>${d ? left(d) : ''}</span></span><span style="color:inherit;font-size:16px"><h3>${esc(s.name)}</h3><span>${esc(where(s))}</span></span><svg viewBox="0 0 200 300" aria-hidden="true"><use href="#s-${scene(s)}"/></svg></button></li>`; }).join('');
+let slide = 0;
+function turn() {
+  const s = NEXT[slide], d = s && daysLeft(s.deadline);
+  $('slide').innerHTML = s ? `<div><h2>${esc(s.name)}</h2><p>${esc(where(s))}</p><button type="button" class="btn pink" data-find="${s.id}">View details</button></div><div class="days">${pic(scene(s))}<p><b>${d || 'Today'}</b>${d ? left(d) : 'last day'}</p></div>` : '<div><h2>No dated deadlines right now</h2></div>';
+}
+$('more').onclick = () => { slide = (slide + 1) % NEXT.length; turn(); };
+$('more').hidden = NEXT.length < 2; turn();
+const due = x => x.days === null ? 'Open now' : x.days ? `${x.days} ${left(x.days)}` : 'Closes today';
+function home(all, live, p) {
+  const open = all.filter(x => !x.later && ['ready', 'ask'].includes(x.status)), top = [...open].sort((a, b) => (a.status === 'ask') - (b.status === 'ask') || !a.s.funded - !b.s.funded).slice(0, 3);
+  $('heroB').textContent = touched ? 'Update my details' : 'Enter my details';
+  $('mineH').textContent = touched ? `Your matches (${live})` : `Matches for an example student (${live})`;
+  $('mine').innerHTML = top.map(x => `<button type="button" data-find="${x.s.id}"><span class="tag ${x.status}">${NAMES[x.status]}</span><h3>${esc(x.s.name)}</h3><b>${esc(x.s.money)}</b><span class="uni">${pic(scene(x.s), THUMB)}<span>${esc(x.s.uni)}<em class="${x.days !== null && x.days <= 21 ? 'hot' : ''}">${due(x)}</em></span></span></button>`).join('') || '<p class="panel">No matches yet. Add more places in My details.</p>';
+  const free = all.filter(x => x.noIelts && x.status !== 'no').sort((a, b) => a.later - b.later || (a.status === 'fix') - (b.status === 'fix')).slice(0, 5);
+  $('freeT').textContent = free.length ? `${touched ? 'You' : 'This student'} can prove English another way here.` : 'None found for these details. Add an English proficiency letter if your school was taught in English.';
+  $('free').innerHTML = free.map(x => `<li><button type="button" data-find="${x.s.id}">${pic(scene(x.s), THUMB)}<span><b>${esc(x.s.name)}</b><small>${esc(x.s.uni)}</small></span><i>${icon('go')}</i></button></li>`).join('');
+  $('chipT').textContent = `${$('level').selectedOptions[0].text}, ${FIELDS[p.field]}`;
+}
 
 // Pages. The address keeps the page name, so the back button and shared links work.
 function go(to, keep) {
@@ -131,7 +159,7 @@ function toStep(n) {
   sets.forEach((f, i) => f.hidden = i !== step);
   $('steps').innerHTML = STEPS.map((t, i) => `<button type="button" data-step="${i}" class="${i < step ? 'done' : ''}" ${i === step ? 'aria-current="step"' : ''}>${t}</button>`).join('');
   $('back').hidden = !step; $('fwd').textContent = step === 3 ? 'See my matches' : 'Next';
-  $('view').innerHTML = `<use href="#s-${['eu', 'af', 'as', 'me'][step]}"/>`;
+  $('view').innerHTML = `<use href="#s-${['eu', 'af', 'as', 'me'][step]}" width="200" height="300"/>`;
 }
 const inside = c => x => CONTINENTS[c].includes(x) || x === 'Worldwide';
 const pick = f => { COUNTRIES.forEach((c, i) => $('c-' + i).checked = f(c)); store(); draw(); };
@@ -144,12 +172,13 @@ $('form').addEventListener('submit', e => { e.preventDefault(); if (step === 3) 
 $('back').onclick = () => { toStep(step - 1); $('steps').children[step].focus({ preventScroll: true }); };
 $('all').onclick = () => pick(() => true); $('none').onclick = () => pick(() => false);
 $('place').onchange = () => { const v = $('place').value; if (v !== 'own') pick(v === 'all' ? () => true : inside(v)); };
-for (const id of ['q', 'region', 'fund', 'noielts']) $(id).addEventListener('input', draw);
+for (const id of ['region', 'fund', 'noielts']) $(id).addEventListener('input', draw);
+$('q').addEventListener('input', () => { if (page !== 'matches') go('matches'); find = ''; draw(); });
 document.addEventListener('toggle', e => { const id = e.target.dataset?.id; if (id) e.target.open ? opened.add(id) : opened.delete(id); }, true);
 document.addEventListener('click', e => {
   const t = e.target.closest('a[href^="#"],[data-go],[data-tab],[data-save],[data-step],[data-to],[data-find]'); if (!t) return;
   const d = t.dataset;
-  if (d.go) { const c = d.go; find = ''; $('region').value = ''; if (c === 'all') for (const id of ['q', 'fund', 'noielts']) $(id).value = ''; pick(c === 'all' ? () => true : inside(c)); if (page === 'home') { tab = 'open'; go('matches'); focusPage(); } }
+  if (d.go) { const c = d.go; find = ''; $('region').value = ''; if (c === 'clear') { $('q').value = ''; tab = 'open'; } if (c === 'all' || c === 'clear') for (const id of ['fund', 'noielts']) $(id).value = ''; else $('q').value = ''; pick(c === 'all' || c === 'clear' ? () => true : inside(c)); if (page === 'home') { tab = 'open'; go('matches'); focusPage(); } }
   else if (d.tab) { tab = d.tab; draw(); $('tab-' + tab).focus(); }
   else if (d.save) { const id = d.save; saved = saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id]; store(); push(); draw(); document.querySelector(`[data-save="${id}"]`)?.focus({ preventScroll: true }); }
   else if (d.step) { toStep(+d.step); $('steps').children[step].focus({ preventScroll: true }); }

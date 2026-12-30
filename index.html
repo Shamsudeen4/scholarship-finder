@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Scholarship finder</title>
-<meta name="claude:search" content="A scholarship and university matcher with five pages: home, my details, matches, bookmarks and sign in. Enter a grade, course, nationality and documents, and see which programmes you can apply to, what is missing and the days left. Wine-red arcade of six arched windows, each showing a part of the world. Also called a scholarship search or study abroad eligibility checker.">
+<meta name="claude:search" content="A scholarship and university matcher with five pages: home, my details, matches, bookmarks and sign in. Enter a grade, course, nationality and documents, and see which programmes you can apply to, what is missing and the days left. Student dashboard with a left menu, top search, a pink welcome banner, match cards and illustrated destinations. Also called a scholarship search or study abroad eligibility checker.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <clipPath id="arch"><path d="M0 300V100A100 100 0 0 1 200 100V300Z"/></clipPath>
@@ -48,25 +48,45 @@
 <path fill="#c9a98f" d="M34 234h136l-8 12H42z"/><path fill="#f8f4ec" d="M42 234q0-34 34-56 6 30-6 56zM70 234q0-46 44-72 8 40-10 72zM108 234q2-34 40-52 4 30-10 52zM138 234q2-18 24-28 2 16-6 28z"/><path fill="#c2cce0" d="M76 178q6 30-6 56h-9q15-28 15-56zM114 162q8 40-10 72H92q22-34 22-72zM148 182q4 30-10 52h-10q20-26 20-52zM162 206q2 16-6 28h-7q13-13 13-28z"/>
 <path fill="#0c2250" d="M0 300v-32q26-10 44 6t54 14 102 0v12z"/><path fill="none" stroke="#0c2250" stroke-width="5" d="M18 276q4-28-4-54"/><path fill="#14375f" d="M-6 226q2-20 18-18 4-12 18-6 12 4 8 18-8 8-20 6-14 6-24 0z"/></g></symbol>
 <symbol id="s-ww" viewBox="0 0 200 300"><g clip-path="url(#arch)"><path fill="url(#g5)" d="M0 0h200v300H0z"/><circle cx="100" cy="164" r="72" fill="#3f86c9"/><path fill="#7fc08a" d="M44 126q22-30 50-26 8 16-8 26-4 18-20 20-6 20-20 12-10-16-2-32zM112 132q22-22 44-12 18 24 14 56-14 18-22 40-20-4-18-30-20-4-24-22-4-20 6-32zM70 190q18 0 18 18-4 18-16 20-14-18-2-38z"/><path fill="#1f3f7a" opacity=".35" d="M118 94a72 72 0 0 1 0 140 90 90 0 0 0 0-140z"/><path fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 6" d="M20 214Q70 60 178 118"/><path fill="#fff" d="M172 106l18 14-20 8 4-10z"/></g></symbol>
-<symbol id="i-home" viewBox="0 0 24 24"><path d="M5 21V11a7 7 0 0 1 14 0v10zM9.500 21v-7a2.500 2.500 0 0 1 5 0v7"/></symbol>
+<symbol id="i-logo" viewBox="0 0 24 24"><path d="M5 21V11a7 7 0 0 1 14 0v10zM9.500 21v-7a2.500 2.500 0 0 1 5 0v7"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 4h7v9H4zM15 4h5v5h-5zM15 13h5v7h-5zM4 17h7v3H4z"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21.500h4"/></symbol>
+<symbol id="i-go" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
 <symbol id="i-profile" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3"/></symbol>
 <symbol id="i-matches" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></symbol>
 <symbol id="i-bookmarks" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-5-6 5z"/></symbol>
 <symbol id="i-account" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
 </defs></svg>
 
-<header><a class="logo" href="#home"><svg aria-hidden="true"><use href="#i-home"/></svg>Scholarship finder</a>
-<nav aria-label="Main"><a href="#home"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a><a href="#profile"><svg aria-hidden="true"><use href="#i-profile"/></svg><span>My details</span></a><a href="#matches"><svg aria-hidden="true"><use href="#i-matches"/></svg><span>Matches</span></a><a href="#bookmarks"><svg aria-hidden="true"><use href="#i-bookmarks"/></svg><span>Bookmarks</span><b id="navCount" hidden></b></a><a href="#account"><svg aria-hidden="true"><use href="#i-account"/></svg><span id="navAcc">Sign in</span></a></nav></header>
+<div class="shell">
+<aside class="side"><a class="logo" href="#home"><svg aria-hidden="true"><use href="#i-logo"/></svg>Scholarship finder</a>
+<nav aria-label="Main"><a href="#home"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a><a href="#matches"><svg aria-hidden="true"><use href="#i-matches"/></svg><span>Matches</span></a><a href="#bookmarks"><svg aria-hidden="true"><use href="#i-bookmarks"/></svg><span>Bookmarks</span><b id="navCount" hidden></b></a><a href="#profile"><svg aria-hidden="true"><use href="#i-profile"/></svg><span>My details</span></a><a href="#account"><svg aria-hidden="true"><use href="#i-account"/></svg><span id="navAcc">Sign in</span></a></nav>
+<div class="nudge"><h2>Deadline emails</h2><p id="nudgeT"></p><a class="btn" id="nudgeB" href="#account"></a></div></aside>
+<div class="body">
+<header><a class="logo" href="#home"><svg aria-hidden="true"><use href="#i-logo"/></svg>Scholarship finder</a>
+<label class="search"><svg aria-hidden="true"><use href="#i-matches"/></svg><input id="q" type="search" placeholder="Search school or scholarship" aria-label="Search school or scholarship"></label>
+<a class="bell" id="bell" href="#bookmarks"><svg aria-hidden="true"><use href="#i-bell"/></svg></a>
+<a class="chip" href="#profile"><span class="face" id="face" aria-hidden="true"></span><span><b id="chipN"></b><small id="chipT"></small></span></a></header>
 
 <main>
 <section class="page" id="home">
-<div class="hero band"><div class="say"><h1 tabindex="-1">Find the scholarships open to you</h1><div><p>Tell us your grade, your course and the documents you have. We show where you can apply, what is still missing and how many days are left.</p><div class="row"><a class="btn light" href="#profile">Enter my details</a><a class="btn ghost" href="#matches">Browse scholarships</a></div></div></div>
-<div class="arcade" id="arcade"></div></div>
-<div class="band"><div class="split"><div><h2>Closing next</h2><p class="soft">The nearest deadlines on our list. Check the rules before you apply.</p><p><a class="btn" href="#matches">See my matches</a></p></div><ol class="next" id="next"></ol></div></div>
-<div class="band tint"><h2>How it works</h2><ol class="how"><li><h3>Enter your details once</h3><p>Grade, course, nationality and papers. Upload a transcript and we read the grade for you.</p></li><li><h3>See where you stand</h3><p>Each scholarship says if you can apply, what to confirm and what is missing, including where an English proficiency letter can replace IELTS.</p></li><li><h3>Bookmark and get reminded</h3><p>Sign in with your email. We write to you 1 week before, 3 days before and on the last day.</p></li></ol></div>
+<div class="top"><div class="hero"><div><h1 tabindex="-1">Find the scholarships open to you</h1><p>Add your grade, course and documents. We show where you can apply, what is missing and how many days are left.</p><a class="btn" id="heroB" href="#profile"></a></div>
+<svg viewBox="0 0 280 230" aria-hidden="true"><circle cx="140" cy="128" r="102" fill="#ffe3ea"/><path fill="#fff" d="M40 62l4 9 9 4-9 4-4 9-4-9-9-4 9-4zM236 128l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>
+<path fill="#241019" d="M104 78q0-32 34-32t34 32q4 34 12 52H92q10-20 12-52z"/><path fill="#8a4b2f" d="M126 104h24v28h-24z"/><path fill="#7a1b43" d="M82 214q-2-82 44-90 12 12 24 0 48 8 46 90z"/><path fill="#5a1030" d="M160 128q38 14 36 86h-28q4-50-8-86z"/>
+<circle cx="138" cy="88" r="25" fill="#a65f3d"/><path fill="#8a4b2f" d="M150 66a25 25 0 0 1-8 47 30 30 0 0 0 8-47z"/><path fill="#241019" d="M112 86q2-24 28-26 20 2 24 24-24-2-32-14-6 12-20 16z"/><circle cx="130" cy="91" r="2.400" fill="#241019"/><circle cx="148" cy="91" r="2.400" fill="#241019"/><path d="M131 100q8 7 15 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+<path fill="#430a23" d="M116 56v12q22 10 44 0V56z"/><path fill="#5a1030" d="M138 32l50 18-50 18-50-18z"/><path d="M182 52v22" stroke="#ff5c8a" stroke-width="3"/><circle cx="182" cy="78" r="5" fill="#ff5c8a"/>
+<path d="M184 150Q226 132 220 84" fill="none" stroke="#7a1b43" stroke-width="24" stroke-linecap="round"/><path d="M194 153Q232 134 229 88" fill="none" stroke="#5a1030" stroke-width="7" stroke-linecap="round"/><g transform="rotate(-24 219 62)"><rect x="188" y="52" width="66" height="19" rx="9" fill="#fff"/><rect x="188" y="62" width="66" height="9" rx="4" fill="#ecd3dc"/><rect x="214" y="50" width="10" height="23" fill="#ff5c8a"/></g><circle cx="220" cy="68" r="12" fill="#a65f3d"/>
+<path fill="#fff" d="M98 164h84l8 50H90z"/><path fill="#ecd3dc" d="M158 164h24l8 50h-22z"/><path d="M133 196v-10a7 7 0 0 1 14 0v10z" fill="#5a1030"/><circle cx="96" cy="196" r="10" fill="#a65f3d"/>
+<path fill="#1c8a8c" d="M18 196h62v18H18z"/><path fill="#fff" d="M24 201h56v8H24z"/><path fill="#5a1030" d="M26 178h52v18H26z"/><path fill="#ffe3ea" d="M32 183h46v8H32z"/><path fill="#ffb13d" d="M20 162h50v16H20z"/><path fill="#fff" d="M26 166h44v8H26z"/>
+<path d="M236 214v-12" stroke="#430a23" stroke-width="6"/><circle cx="236" cy="184" r="20" fill="#3f86c9"/><path fill="#7fc08a" d="M222 172q12-10 20-2-2 12-12 12-8 0-8-10zM238 188q12-4 14 2-4 10-12 12-6-6-2-14z"/><path fill="#430a23" d="M10 214h260v8H10z"/></svg></div>
+<div class="next"><p class="k">Closing next</p><div id="slide" aria-live="polite"></div><button type="button" id="more" aria-label="Show the next deadline"><svg aria-hidden="true"><use href="#i-next"/></svg></button></div></div>
+<div class="h"><h2 id="mineH"></h2><a href="#matches">See all</a></div><div class="cards" id="mine"></div>
+<div class="low"><div class="panel"><h2>Where do you want to study?</h2><p class="soft">Pick a part of the world to see its scholarships.</p><div class="dest" id="dest"></div></div>
+<div class="panel"><h2>No IELTS needed</h2><p class="soft" id="freeT"></p><ul class="free" id="free"></ul></div></div>
 </section>
 
-<section class="page" id="profile" hidden><div class="two"><div class="band">
+<section class="page" id="profile" hidden><div class="two"><div class="panel">
 <h1 tabindex="-1">My details</h1><p class="soft" id="sample">These details belong to an example student. Replace them with yours.</p>
 <div class="steps" id="steps"></div>
 <form id="form" autocomplete="off">
@@ -95,31 +115,32 @@
 <fieldset><legend>Where you want to go</legend><p class="wide soft">Pick a part of the world, or tick the countries you want.</p><div class="ticks wide"><button type="button" id="all">Everywhere</button><span class="ticks" id="continents"></span><button type="button" id="none">Clear</button></div><div class="ticks wide" id="countries"></div></fieldset>
 <div class="row end"><button type="button" class="btn line" id="back">Back</button><button type="submit" class="btn" id="fwd">Next</button></div>
 </form></div>
-<aside class="band"><svg id="view" viewBox="0 0 200 300" aria-hidden="true"><use href="#s-eu"/></svg><div role="status"><p class="big" id="liveN"></p><p id="liveT"></p></div><a class="btn light" href="#matches">See my matches</a></aside></div></section>
+<aside class="dark"><svg id="view" viewBox="0 118 200 150" aria-hidden="true"></svg><div role="status"><p class="big" id="liveN"></p><p id="liveT"></p></div><a class="btn light" href="#matches">See my matches</a></aside></div></section>
 
-<section class="page" id="matches" hidden><div class="band">
+<section class="page" id="matches" hidden><div>
 <h1 tabindex="-1" id="head" aria-live="polite"></h1><p class="soft" id="sub"></p>
 <p class="note" id="example">These results are for an example student. <a href="#profile">Enter my details</a></p>
 <p class="row" id="one" hidden><a class="btn" href="#matches">See all my matches</a><a class="btn line" href="#profile">Enter my details</a></p>
-<div id="filters"><div class="filt"><input id="q" type="search" placeholder="Search school or scholarship" aria-label="Search"><select id="place" aria-label="Part of the world"></select><select id="region" aria-label="State or region"></select><select id="fund" aria-label="Funding"><option value="">All programmes</option><option value="1">Scholarships only</option></select><select id="noielts" aria-label="IELTS"><option value="">With or without IELTS</option><option value="1">No IELTS needed for me</option></select></div>
+<div id="filters"><div class="filt"><select id="place" aria-label="Part of the world"></select><select id="region" aria-label="State or region"></select><select id="fund" aria-label="Funding"><option value="">All programmes</option><option value="1">Scholarships only</option></select><select id="noielts" aria-label="IELTS"><option value="">With or without IELTS</option><option value="1">No IELTS needed for me</option></select></div>
 <div class="tabs" id="tabs"></div></div><div class="list" id="list"></div><p class="soft small" id="foot"></p></div></section>
 
-<section class="page" id="bookmarks" hidden><div class="band">
+<section class="page" id="bookmarks" hidden><div>
 <h1 tabindex="-1" id="bHead"></h1><p class="soft" id="bSub"></p>
 <div class="soon" id="soon" role="status" hidden></div>
-<div class="time" id="time" aria-label="Deadlines by month"></div>
+<div class="time panel" id="timeBox"><div class="axis" id="time" aria-label="Deadlines by month"></div></div>
 <div class="alarms" id="remind" hidden><div><h2>Never miss one</h2><p id="remindText"></p><p id="icsMsg" role="status"></p></div><div class="row"><a class="btn light" id="mailMe" href="#account"></a><button type="button" class="btn ghost" id="ics">Add alarms to my calendar</button></div></div>
 <div class="list" id="marks"></div></div></section>
 
-<section class="page" id="account" hidden><div class="two acc"><aside class="band"><svg viewBox="0 0 200 300" aria-hidden="true"><use href="#s-oc"/></svg></aside><div class="band">
+<section class="page" id="account" hidden><div class="two acc"><div class="panel">
 <div id="join"><h1 tabindex="-1">Sign in or create an account</h1><p>Your email is your account. It keeps your bookmarks on every device, and it is where we send your deadline reminders.</p>
 <form id="joinForm"><label class="f">Your email address<input id="email" type="email" required autocomplete="email" placeholder="name@example.com"></label><button type="submit" class="btn" id="joinGo">Email me a sign-in link</button></form>
 <p class="soft">There is no password. Open the link we send and you are in. New here? The same link creates your account.</p>
 <p class="note" id="offline">Email sign-in is not switched on here yet. Until then, your bookmarks are kept on this device.</p></div>
 <div id="member"><h1 tabindex="-1">Your account</h1><p>Signed in as <strong id="who"></strong></p><label class="check"><input type="checkbox" id="mailOn"><span><b>Deadline emails</b><br>1 week before, 3 days before and on the last day</span></label>
 <div class="row"><a class="btn" href="#bookmarks">Open my bookmarks</a><button type="button" class="btn line" id="signOut">Sign out</button><button type="button" class="btn line" id="wipe">Delete my account</button></div></div>
-<p id="accMsg" role="status"></p><p class="soft small">We store your email and bookmarks so we can remind you. You can delete them at any time.</p></div></div></section>
+<p id="accMsg" role="status"></p><p class="soft small">We store your email and bookmarks so we can remind you. You can delete them at any time.</p></div>
+<aside class="dark"><svg viewBox="0 118 200 150" aria-hidden="true"><use href="#s-oc" width="200" height="300"/></svg><div><h2>What your account does</h2><ul><li>Emails you 1 week before, 3 days before and on the last day</li><li>Keeps your bookmarks on every phone and laptop</li><li>Needs no password</li></ul></div></aside></div></section>
 </main>
-<footer class="band"><p class="logo">Scholarship finder</p><p id="about"></p></footer>
+<footer><p id="about"></p></footer></div></div>
 <script src="data.js"></script><script src="match.js"></script><script src="app.js"></script>
 </body></html>

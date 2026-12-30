@@ -16,11 +16,18 @@ const R=(id,q={})=>m.match(L.find(x=>x.id===id),{...p,...q});
 a.equal(R('passau-cs').route,'letter');a.equal(R('saarland-cs').noIelts,false);a.equal(R('passau-cs',{taught:false}).noIelts,false);a.equal(R('passau-cs',{ielts:7}).noIelts,true);
 a.equal(R('great-shu',{nat:'Nigeria',taught:false,docs:{transcript:1,degree:1,waec:1}}).route,'waec');a.equal(R('sweden-si',{nat:'Kenya'}).route,'exempt');a.equal(R('em-maia').route,'letter');
 for(const s of L){a.ok(s.later||s.deadline===null||/^2027-\d\d-\d\d$/.test(s.deadline),s.id);a.ok(s.url.startsWith('https://'));for(const l of s.levels)m.match(s,{...p,level:l})}
-a.equal(m.search(L,{...p,level:'phd'},now).length,11);
+a.equal(m.search(L,{...p,level:'phd'},now).length,13);
 const kd=d=>m.search(L,p,d).find(x=>x.s.id==='kaust')?.s.deadline;
 a.equal(kd(now),'2027-01-03');a.equal(kd(new Date(2027,0,4)),'2027-03-21');a.equal(kd(new Date(2027,2,22)),undefined);
 a.equal(st('kaust'),'fix');a.equal(st('cam-mcf'),'no');a.equal(st('cam-mcf',{nat:'Kenya'}),'ask');a.equal(R('hbku').route,'letter');a.equal(st('hbku',{grade:2.5}),'no');
+// Africa
+const ng={nat:'Nigeria',docs:{transcript:1,degree:1,passport:1}};
+a.equal(st('mandela-rhodes',ng),'ask');a.equal(st('mandela-rhodes'),'no');a.equal(st('mandela-rhodes',{...ng,age:30}),'no');a.equal(st('mandela-rhodes',{...ng,grade:2.6}),'ask');
+a.equal(st('cmu-africa',ng),'fix');a.equal(st('cmu-africa',{...ng,ielts:6.5}),'ask');a.equal(st('auc-african',{...ng,nat:'Egypt'}),'no');a.equal(st('auc-mcf',{...ng,nat:'Egypt'}),'ask');a.equal(st('auc-mcf',{...ng,grade:3.1}),'no');
+a.equal(st('mauritius',{...ng,level:'bachelor',age:26}),'no');a.equal(st('mauritius',{...ng,level:'phd',age:39}),'ask');
+const auc=d=>m.search(L,{...p,...ng},d).find(x=>x.s.id==='auc-african').s.deadline;a.equal(auc(now),'2027-01-03');a.equal(auc(new Date(2027,0,4)),'2027-04-22');
 const C=new Function(fs.readFileSync(__dirname+'/data.js','utf8')+';return CONTINENTS')(),all=Object.values(C).flat();
+const F=eval('('+/const FLAGS = (\{.*?\});/.exec(fs.readFileSync(__dirname+'/app.js','utf8'))[1]+')');for(const c of new Set(L.map(x=>x.country)))a.ok(c==='Worldwide'||fs.existsSync(__dirname+'/flags/'+F[c]+'.svg'),c+' flag');
 for(const c of new Set(L.map(x=>x.country)))a.ok(c==='Worldwide'||all.includes(c),c);
 // bookmarks and alarms
 const B=(ids,d=now)=>m.bookmarks(L,ids,{...p,countries:[]},d);

@@ -9,7 +9,7 @@ const KEYS = { ok:'Met', ask:'Confirm', fix:'Missing', no:'Not met' };
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const opts = o => Object.entries(o).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
 const PAGES = ['home', 'profile', 'matches', 'bookmarks', 'account'], STEPS = ['Studies', 'About you', 'Papers', 'Places'];
-const FLAGS = { Germany:'de', Hungary:'hu', Sweden:'se', 'Türkiye':'tr', 'Europe (several countries)':'eu', 'United Kingdom':'gb', 'United States':'us', Canada:'ca', Italy:'it', 'Saudi Arabia':'sa', Qatar:'qa', 'United Arab Emirates':'ae', China:'cn', Singapore:'sg', 'South Korea':'kr', Japan:'jp', Australia:'au', 'New Zealand':'nz', Rwanda:'rw' };
+const FLAGS = { Germany:'de', Hungary:'hu', Sweden:'se', 'Türkiye':'tr', 'Europe (several countries)':'eu', 'United Kingdom':'gb', 'United States':'us', Canada:'ca', Italy:'it', 'Saudi Arabia':'sa', Qatar:'qa', 'United Arab Emirates':'ae', China:'cn', Singapore:'sg', 'South Korea':'kr', Japan:'jp', Australia:'au', 'New Zealand':'nz', Rwanda:'rw', 'South Africa':'za', Cameroon:'cm', Egypt:'eg', Mauritius:'mu', Ghana:'gh', Uganda:'ug', 'Africa (several countries)':'africa' };
 // Europe and Africa have a union flag. The others have none, so they show the flags of the countries listed.
 const REGIONS = { 'North America':0, 'Europe':'eu', 'Africa':'africa', 'Middle East':0, 'Asia':0, 'Oceania':0 };
 const img = f => `<img class="flag" src="flags/${f}.svg" alt="" width="64" height="48">`, flagOf = s => img(FLAGS[s.country] || 'world');
@@ -31,7 +31,8 @@ $('about').textContent = `${PROGRAMMES.length} programmes, last checked ${CHECKE
 const inputs = [...$('form').querySelectorAll('input:not([type=file]),select')], sets = [...$('form').querySelectorAll('fieldset')];
 let saved = [], tab = 'open', touched = false, page = 'home', step = 0, find = '';
 const state = () => ({ v: Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value])), saved, touched });
-const load = d => { if (!d?.v) return; for (const e of inputs) if (e.id in d.v) e.type === 'checkbox' ? e.checked = d.v[e.id] : e.value = d.v[e.id]; saved = d.saved || []; touched = d.touched; };
+// A country added since the last visit follows the student's choice for Rwanda, the first African one
+const load = d => { if (!d?.v) return; COUNTRIES.forEach((c, i) => { if (!('c-' + i in d.v) && CONTINENTS.Africa.includes(c)) d.v['c-' + i] = d.v['c-' + COUNTRIES.indexOf('Rwanda')]; }); for (const e of inputs) if (e.id in d.v) e.type === 'checkbox' ? e.checked = d.v[e.id] : e.value = d.v[e.id]; saved = d.saved || []; touched = d.touched; };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(state())); } catch {} };
 try { load(JSON.parse(localStorage.getItem(KEY))); } catch {}
 

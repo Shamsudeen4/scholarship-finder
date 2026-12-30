@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id), KEY = 'scholarship-finder-v1';
 const FIELDS = { computing:'Computing, data and AI', engineering:'Engineering', business:'Business and economics', health:'Medicine and health', environment:'Agriculture and environment', science:'Natural sciences', social:'Social science and policy', education:'Education', humanities:'Arts and humanities', law:'Law', other:'Something else' };
 const NATS = [...new Set([...PROGRAMMES.flatMap(s => s.rules.nat || []), 'Afghanistan','Algeria','Argentina','Benin','Botswana','Cambodia','Cameroon','Chile','China','Congo (DRC)','Côte d’Ivoire','Ethiopia','Gambia','Iran','Kazakhstan','Lebanon','Malawi','Mongolia','Mozambique','Myanmar','Namibia','Nepal','Palestine','Philippines','Russia','Sierra Leone','Singapore','Somalia','Sri Lanka','Sudan','Syria','Togo','Tunisia','United Kingdom','Yemen','Zimbabwe'])].sort((a, b) => a.localeCompare(b)).concat('Another country');
-const COUNTRIES = [...new Set(PROGRAMMES.map(s => s.country))], OUTSIDE = ['United States', 'Canada'];
+const COUNTRIES = [...new Set(PROGRAMMES.map(s => s.country))];
 const NAMES = { ready:'You can apply', ask:'Likely, confirm first', fix:'Something missing', no:'Not eligible' };
 const ROUTES = { letter:'No IELTS needed: they accept an English proficiency letter', degree:'No IELTS needed: your degree counts', waec:'No IELTS needed: they accept WAEC or NECO English', exempt:'No IELTS needed: your country is on the exempt list', none:'No IELTS asked by the scholarship', test:'IELTS or TOEFL needed', unknown:'IELTS rule not confirmed' };
 const KEYS = { ok:'Met', ask:'Confirm', fix:'Missing', no:'Not met' };
@@ -13,6 +13,7 @@ $('nat').innerHTML = NATS.map(n => `<option>${n}</option>`).join('');
 const tick = (id, text, on) => `<label><input type="checkbox" id="${id}" ${on ? 'checked' : ''}>${text}</label>`;
 $('docs').innerHTML = Object.entries(DOCS).map(([k, t]) => tick('d-' + k, t, ['transcript','degree','passport','moi'].includes(k))).join('');
 $('countries').innerHTML = COUNTRIES.map((c, i) => tick('c-' + i, c, true)).join('');
+$('continents').innerHTML = Object.keys(CONTINENTS).map(c => `<button type="button" data-go="${c}">${c}</button>`).join('');
 $('nat').value = 'Bangladesh';
 
 const inputs = [...$('form').querySelectorAll('input:not([type=file]),select')];
@@ -39,9 +40,10 @@ ${open.length ? `<ul>${open.map(item).join('')}</ul>` : ''}<details ${status ===
 }
 
 function draw() {
-  const p = profile(), g = germanGrade(p.grade, p.best, p.pass), pc = percent(p.grade, p.best, p.pass);
+  const p = profile(), g = germanGrade(p.grade, p.best, p.pass);
   $('sample').hidden = touched;
-  $('conv').textContent = g === null ? 'Enter a grade between the lowest pass and the best possible.' : `About ${g.toFixed(1)} on the German scale${pc === null ? '' : `, or ${Math.floor(pc)}%`}. This is an estimate. Check the lowest pass on your transcript.`;
+  $('conv').textContent = g === null ? 'Enter a grade between the lowest pass and the best possible.' : '';
+  $('conv').hidden = g !== null;
   let all = search(PROGRAMMES, p);
   const regions = [...new Set(all.map(x => x.s.region))].filter(r => r !== 'Nationwide').sort(), r0 = $('region').value;
   $('region').innerHTML = '<option value="">All states and regions</option>' + regions.map(r => `<option>${r}</option>`).join('');
@@ -72,7 +74,8 @@ $('form').addEventListener('input', e => { if (e.target.id === 'file') return;
   change(); });
 $('form').addEventListener('submit', e => e.preventDefault());
 const pick = f => () => { COUNTRIES.forEach((c, i) => $('c-' + i).checked = f(c)); change(); };
-$('all').onclick = pick(() => true); $('none').onclick = pick(() => false); $('europe').onclick = pick(c => !OUTSIDE.includes(c));
+$('all').onclick = pick(() => true); $('none').onclick = pick(() => false); 
+$('continents').onclick = e => { const c = e.target.dataset.go; if (c) pick(x => CONTINENTS[c].includes(x) || x === 'Worldwide')(); };
 for (const id of ['q', 'region', 'fund', 'noielts']) $(id).addEventListener('input', draw);
 $('results').addEventListener('click', e => { const t = e.target.closest('[data-tab]'), s = e.target.closest('[data-save]');
   if (t) { tab = t.dataset.tab; draw(); $('tab-' + tab).focus(); }

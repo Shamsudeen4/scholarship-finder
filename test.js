@@ -16,6 +16,11 @@ const R=(id,q={})=>m.match(L.find(x=>x.id===id),{...p,...q});
 a.equal(R('passau-cs').route,'letter');a.equal(R('saarland-cs').noIelts,false);a.equal(R('passau-cs',{taught:false}).noIelts,false);a.equal(R('passau-cs',{ielts:7}).noIelts,true);
 a.equal(R('great-shu',{nat:'Nigeria',taught:false,docs:{transcript:1,degree:1,waec:1}}).route,'waec');a.equal(R('sweden-si',{nat:'Kenya'}).route,'exempt');a.equal(R('em-maia').route,'letter');
 for(const s of L){a.ok(s.later||s.deadline===null||/^2027-\d\d-\d\d$/.test(s.deadline),s.id);a.ok(s.url.startsWith('https://'));for(const l of s.levels)m.match(s,{...p,level:l})}
-a.equal(m.search(L,{...p,level:'phd'},now).length,3);
+a.equal(m.search(L,{...p,level:'phd'},now).length,11);
+const kd=d=>m.search(L,p,d).find(x=>x.s.id==='kaust')?.s.deadline;
+a.equal(kd(now),'2027-01-03');a.equal(kd(new Date(2027,0,4)),'2027-03-21');a.equal(kd(new Date(2027,2,22)),undefined);
+a.equal(st('kaust'),'fix');a.equal(st('cam-mcf'),'no');a.equal(st('cam-mcf',{nat:'Kenya'}),'ask');a.equal(R('hbku').route,'letter');a.equal(st('hbku',{grade:2.5}),'no');
+const C=new Function(fs.readFileSync(__dirname+'/data.js','utf8')+';return CONTINENTS')(),all=Object.values(C).flat();
+for(const c of new Set(L.map(x=>x.country)))a.ok(c==='Worldwide'||all.includes(c),c);
 a.equal(new Set(L.map(x=>x.id)).size,L.length);
 console.log('all passed',L.length,'entries;',m.search(L,p,now).map(x=>x.s.id+':'+x.status).join(' '));

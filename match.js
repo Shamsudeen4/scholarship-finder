@@ -35,10 +35,10 @@ function match(s, p) {
   if (r.age) { const max = r.age[p.level]; !p.age ? add('ask', `You must be ${max} or younger.`) : p.age <= max ? add('ok', `You are within the age limit of ${max}.`) : add('no', `The age limit is ${max}.`); }
   if (r.german) { const g = germanGrade(p.grade, p.best, p.pass);
     if (g === null) add('ask', `Needs a German grade of ${r.german} or better.`);
-    else if (g <= r.german) add('ok', `Your grade is about ${g.toFixed(1)} in Germany. The cutoff is ${r.german}.`);
+    else if (g <= r.german) add('ok', `Your grade is about ${g.toFixed(1)} in Germany, by our estimate. The cutoff is ${r.german}.`);
     else add(r.soft ? 'ask' : 'no', `Your grade is about ${g.toFixed(1)} in Germany and the cutoff is ${r.german}.` + (r.soft ? ' ' + r.soft : '')); }
   if (r.pct) { const min = r.pctHealth && p.field === 'health' ? r.pctHealth : r.pct[p.level] ?? r.pct, v = percent(p.grade, p.best, p.pass), label = r.pctText || min + '%';
-    v === null ? add('ask', `Needs at least ${label}.`) : v >= min ? add('ok', `Your grade is ${Math.floor(v)}%. The minimum is ${label}.`) : add('no', `Your grade is ${Math.floor(v)}% and the minimum is ${label}.`); }
+    v === null ? add('ask', `Needs at least ${label}.`) : v >= min ? add('ok', `Your grade is ${Math.floor(v)}%. The minimum is ${label}.`) : add(r.pctSoft ? 'ask' : 'no', `Your grade is ${Math.floor(v)}% and the minimum is ${label}.` + (r.pctSoft ? ' ' + r.pctSoft : '')); }
   if (r.work) { const h = (p.years || 0) * 1800; h >= r.work ? add('ok', `You have enough work experience (${r.work.toLocaleString('en')} hours).`) : add('no', `Needs ${r.work.toLocaleString('en')} hours of work experience, about ${(r.work / 1800).toFixed(1)} years full time.`); }
   if (r.eng) add(...checkEnglish(r.eng, p).slice(0, 2));
   if (r.gre === false) add('ok', 'GRE is not required.');
@@ -53,6 +53,7 @@ function match(s, p) {
 
 function search(list, p, now) {
   return list.filter(s => s.levels.includes(p.level) && (!s.fields || s.fields.includes(p.field)) && p.countries.includes(s.country))
+    .map(s => s.next && daysLeft(s.deadline, now) < 0 ? { ...s, deadline: s.next } : s)
     .map(s => ({ s, later: !!s.later, days: s.deadline ? daysLeft(s.deadline, now) : null, ...match(s, p) }))
     .filter(x => x.days === null || x.days >= 0).sort((a, b) => (a.days ?? 9999) - (b.days ?? 9999));
 }

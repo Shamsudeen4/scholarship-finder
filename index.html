@@ -32,10 +32,11 @@
 <fieldset><legend>Where you want to go</legend><div class="ticks wide" id="countries"></div>
 <div class="wide ticks"><button type="button" id="all">Select all</button><button type="button" id="none">Clear</button></div><div class="wide"><p class="hint" style="margin-bottom:8px">Or pick one part of the world</p><div class="ticks" id="continents"></div></div></fieldset>
 </form>
-<main class="res" id="results"><h2 id="head" aria-live="polite"></h2><p class="sub" id="sub"></p>
+<main class="res" id="results"><div id="soon" role="status" hidden></div><h2 id="head" aria-live="polite"></h2><p class="sub" id="sub"></p>
 <div class="time" id="time" aria-label="Deadlines by month"></div>
 <div class="bar" id="tabs"></div>
 <div class="filt"><input id="q" type="search" placeholder="Search school or scholarship" aria-label="Search"><select id="region" aria-label="State or region"></select><select id="fund" aria-label="Funding"><option value="">All programmes</option><option value="1">Scholarships only</option></select><select id="noielts" aria-label="IELTS"><option value="">With or without IELTS</option><option value="1">No IELTS needed for me</option></select></div>
+<div id="remind" hidden><h3>Deadline alarms</h3><p id="remindText"></p><button type="button" id="ics">Add alarms to my calendar</button><p class="small" id="icsMsg" role="status"></p></div>
 <div id="list"></div><p class="small" id="foot" style="margin-top:22px"></p></main></div>
 <a class="jump" id="jump" href="#results"></a>
 <script src="data.js"></script><script src="match.js"></script><script src="app.js"></script>

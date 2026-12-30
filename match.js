@@ -51,10 +51,37 @@ function match(s, p) {
   return { status, checks: c, route, noIelts: ['letter', 'degree', 'waec', 'exempt', 'none'].includes(route) };
 }
 
+// The round that applies today: the later one once the first has closed
+const current = (s, now) => s.next && daysLeft(s.deadline, now) < 0 ? { ...s, deadline: s.next } : s;
+const withDays = (s, p, now) => { s = current(s, now); return { s, later: !!s.later, days: s.deadline ? daysLeft(s.deadline, now) : null, ...match(s, p) }; };
+
+// Bookmarks ignore the search filters. Nearest deadline first, then undated, then closed.
+function bookmarks(list, ids, p, now) {
+  const rank = x => x.days === null ? 1e5 + x.later : x.days < 0 ? 1e6 - x.days : x.days;
+  return list.filter(s => ids.includes(s.id)).map(s => withDays(s, p, now)).sort((a, b) => rank(a) - rank(b));
+}
+
+// Reminder days before each deadline. A reminder day that has passed is skipped.
+const REMIND = [[7, '1 week left'], [3, '3 days left'], [0, 'Last day']];
+const reminders = x => x.days === null ? [] : REMIND.filter(([n]) => x.days > n || (n === 0 && x.days === 0)).map(([n, label]) => {
+  const [y, m, d] = x.s.deadline.split('-').map(Number);
+  return { n, title: `${label}: ${x.s.name}, ${x.s.uni}`, day: new Date(Date.UTC(y, m - 1, d - n)).toISOString().slice(0, 10).replace(/-/g, '') };
+});
+const about = x => `Deadline: ${x.s.deadline}. Check the official page and apply: ${x.s.url}`;
+
+// A calendar file with an alarm at 9:00 on each reminder day, in the phone's own time zone
+function calendar(items, now = new Date()) {
+  const esc = t => t.replace(/[\\;,]/g, '\\$&'), stamp = now.toISOString().replace(/[-:]|\.\d+/g, '');
+  const fold = l => { let r = '', n = 0; for (const c of l) { const b = new TextEncoder().encode(c).length; if (n + b > 73) { r += '\r\n '; n = 1; } r += c; n += b; } return r; };
+  const events = items.flatMap(x => reminders(x).flatMap(r => ['BEGIN:VEVENT', `UID:${x.s.id}-${r.n}@scholarship-finder`, `DTSTAMP:${stamp}`, `DTSTART:${r.day}T090000`, 'DURATION:PT30M', `SUMMARY:${esc(r.title)}`, `DESCRIPTION:${esc(about(x))}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(r.title)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT']));
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Scholarship finder//EN', ...events, 'END:VCALENDAR', ''].map(fold).join('\r\n');
+}
+const googleLink = x => { const r = reminders(x)[0]; return r && 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: r.title, dates: `${r.day}T090000/${r.day}T093000`, details: about(x) }); };
+
 function search(list, p, now) {
   return list.filter(s => s.levels.includes(p.level) && (!s.fields || s.fields.includes(p.field)) && p.countries.includes(s.country))
-    .map(s => s.next && daysLeft(s.deadline, now) < 0 ? { ...s, deadline: s.next } : s)
-    .map(s => ({ s, later: !!s.later, days: s.deadline ? daysLeft(s.deadline, now) : null, ...match(s, p) }))
+    .map(s => withDays(s, p, now))
     .filter(x => x.days === null || x.days >= 0).sort((a, b) => (a.days ?? 9999) - (b.days ?? 9999));
 }
 
@@ -65,4 +92,4 @@ function readGrade(text) {
   if (!m) return null;
   return { grade: +m[1], best: m[2] ? 100 : m[3] ? +m[3] : null };
 }
-if (typeof module !== 'undefined') module.exports = { germanGrade, percent, match, search, readGrade, daysLeft };
+if (typeof module !== 'undefined') module.exports = { germanGrade, percent, match, search, bookmarks, reminders, calendar, googleLink, readGrade, daysLeft };

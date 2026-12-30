@@ -32,11 +32,11 @@ const item = c => `<li class="${c.state}" data-k="${KEYS[c.state]}">${c.text}</l
 function card({ s, days, status, checks, route }) {
   const [, m, d] = (s.deadline || '').split('-'), open = checks.filter(c => c.state !== 'ok').sort((a, b) => 'no fix ask'.indexOf(a.state) - 'no fix ask'.indexOf(b.state)), ok = checks.filter(c => c.state === 'ok');
   const wait = s.opens ? daysLeft(s.opens) : 0, on = saved.includes(s.id);
-  return `<article id="p-${s.id}"><div class="date">${days === null ? (s.later ? 'Next round' : 'Open now') : `<b>${+d}</b> ${MON[m - 1]} ${s.deadline.slice(0, 4)}<em class="${days <= 21 ? 'soon' : ''}">${days ? days + (days === 1 ? ' day left' : ' days left') : 'Closes today'}</em>`}</div>
+  return `<article id="p-${s.id}"><div class="date">${days === null ? (s.later ? 'Next round' : 'Open now') : `<b>${+d}</b> ${MON[m - 1]} ${s.deadline.slice(0, 4)}<em class="${days <= 21 ? 'soon' : ''}">${days < 0 ? 'Closed' : days ? days + (days === 1 ? ' day left' : ' days left') : 'Closes today'}</em>`}</div>
 <p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${s.name}</h3><p>${s.uni}, ${s.region === 'Nationwide' ? s.country : s.region + (s.region === 'Erasmus Mundus' || s.uni === s.region ? '' : ', ' + s.country)}</p><p class="money">${s.money}</p><p>${ROUTES[route]}</p>
 ${open.length ? `<ul>${open.map(item).join('')}</ul>` : ''}<details ${status === 'ready' ? 'open' : ''}><summary>What you already meet (${ok.length})</summary><ul>${ok.map(item).join('')}</ul></details>
 <p class="small">${[wait > 0 ? `Opens ${+s.opens.slice(8)} ${MON[s.opens.slice(5, 7) - 1]}.` : '', s.later, s.dateNote, ...(s.notes || []), s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' ')}</p>
-<div class="act"><a href="${s.url}" target="_blank" rel="noopener">Official page</a><button type="button" data-save="${s.id}" aria-pressed="${on}">${on ? 'Saved' : 'Save'}</button></div></article>`;
+<div class="act"><a href="${s.url}" target="_blank" rel="noopener">Official page</a><button type="button" data-save="${s.id}" aria-pressed="${on}">${on ? 'Bookmarked' : 'Bookmark'}</button>${tab === 'saved' && days >= 0 && days !== null ? `<a href="${googleLink({ s, days }).replace(/&/g, '&amp;')}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}</div></article>`;
 }
 
 function draw() {
@@ -44,6 +44,11 @@ function draw() {
   $('sample').hidden = touched;
   $('conv').textContent = g === null ? 'Enter a grade between the lowest pass and the best possible.' : '';
   $('conv').hidden = g !== null;
+  const marks = bookmarks(PROGRAMMES, saved, p), soon = marks.filter(x => x.days !== null && x.days >= 0 && x.days <= 7), dated = marks.filter(x => x.days !== null && x.days >= 0);
+  $('soon').hidden = !soon.length;
+  $('soon').innerHTML = `<strong>Apply now. ${soon.length} of your bookmarks ${soon.length === 1 ? 'closes' : 'close'} within a week.</strong><ul>${soon.map(x => `<li><a href="${x.s.url}" target="_blank" rel="noopener">${x.s.name}</a>, ${x.s.uni}: ${x.days ? x.days + (x.days === 1 ? ' day left' : ' days left') : 'closes today'}</li>`).join('')}</ul>`;
+  $('remind').hidden = tab !== 'saved' || !dated.length;
+  $('remindText').textContent = `Get an alarm 1 week before, 3 days before and on the last day for ${dated.length === 1 ? 'your bookmark' : `all ${dated.length} bookmarks`} with a date.` + (marks.length > dated.length ? ' Bookmarks that are closed or have no date yet are left out.' : '');
   let all = search(PROGRAMMES, p);
   const regions = [...new Set(all.map(x => x.s.region))].filter(r => r !== 'Nationwide').sort(), r0 = $('region').value;
   $('region').innerHTML = '<option value="">All states and regions</option>' + regions.map(r => `<option>${r}</option>`).join('');
@@ -54,16 +59,21 @@ function draw() {
   const n = k => all.filter(x => x.status === k).length, good = n('ready') + n('ask');
   $('head').textContent = good ? `${n('ready')} ready, ${n('ask')} likely` : 'No matches yet';
   $('sub').textContent = `You meet every rule we found for ${n('ready')}. ${n('ask')} more look possible, with details to confirm. ${n('fix')} ${n('fix') === 1 ? 'needs' : 'need'} something you can still get.`;
+  document.querySelector('.filt').hidden = tab === 'saved';
+  if (tab === 'saved') {
+    $('head').textContent = marks.length ? `${marks.length} ${marks.length === 1 ? 'bookmark' : 'bookmarks'}` : 'My bookmarks';
+    $('sub').textContent = dated.length ? `Next deadline: ${dated[0].s.name}, ${dated[0].days === 0 ? 'today' : dated[0].days === 1 ? 'tomorrow' : `in ${dated[0].days} days`}.` : 'Keep the scholarships you like here, with the days left for each one.';
+  }
   $('jump').textContent = `See ${good} ${good === 1 ? 'match' : 'matches'}`;
-  const T = { open: ['Can apply or likely', good], fix: [NAMES.fix, n('fix')], no: [NAMES.no, n('no')], later: ['Opens later', later.length], saved: ['Saved', [...all, ...later].filter(x => saved.includes(x.s.id)).length] };
+  const T = { open: ['Can apply or likely', good], fix: [NAMES.fix, n('fix')], no: [NAMES.no, n('no')], later: ['Opens later', later.length], saved: ['My bookmarks', marks.length] };
   $('tabs').innerHTML = Object.entries(T).map(([k, [t, c]]) => `<button type="button" id="tab-${k}" data-tab="${k}" aria-pressed="${k === tab}">${t} (${c})</button>`).join('');
-  const show = tab === 'later' ? later : (tab === 'saved' ? [...all, ...later] : all).filter(x => tab === 'saved' ? saved.includes(x.s.id) : tab === 'open' ? ['ready', 'ask'].includes(x.status) : x.status === tab);
-  $('list').innerHTML = show.map(card).join('') || `<p style="padding:24px 0">${!p.countries.length ? 'Pick at least one country.' : tab === 'saved' ? 'Nothing saved yet.' : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more countries, or look under “Something missing”.'}</p>`;
+  const show = tab === 'later' ? later : tab === 'saved' ? marks : all.filter(x => tab === 'open' ? ['ready', 'ask'].includes(x.status) : x.status === tab);
+  $('list').innerHTML = show.map(card).join('') || `<p style="padding:24px 0">${tab === 'saved' ? 'No bookmarks yet. Tap “Bookmark” on any scholarship and it will show here, nearest deadline first.' : !p.countries.length ? 'Pick at least one country.' : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more countries, or look under “Something missing”.'}</p>`;
   $('d-waec').parentNode.hidden = !WA.includes(p.nat);
   const now = new Date(), end = Math.max(60, ...show.map(x => x.days)) + 8, used = {};
   let months = '';
   for (let i = 1; i < 13; i++) { const f = new Date(now.getFullYear(), now.getMonth() + i, 1), x = Math.round((f - now) / 864e5) + 1; if (x < end) months += `<span style="left:${x / end * 100}%">${MON[f.getMonth()]}</span>`; }
-  $('time').innerHTML = months + show.filter(x => x.days !== null).map(x => { const b = Math.round(x.days / end * 40), k = used[b] = (used[b] ?? -1) + 1; return `<a class="${x.status}" href="#p-${x.s.id}" style="left:${x.days / end * 100}%;bottom:${6 + k * 18}px" title="${x.s.name}, ${x.s.uni}" aria-label="${x.s.name}, ${x.s.uni}, ${x.days} days left"></a>`; }).join('');
+  $('time').innerHTML = months + show.filter(x => x.days !== null && x.days >= 0).map(x => { const b = Math.round(x.days / end * 40), k = used[b] = (used[b] ?? -1) + 1; return `<a class="${x.status}" href="#p-${x.s.id}" style="left:${x.days / end * 100}%;bottom:${6 + k * 18}px" title="${x.s.name}, ${x.s.uni}" aria-label="${x.s.name}, ${x.s.uni}, ${x.days} days left"></a>`; }).join('');
   $('time').style.height = 24 + 18 * Math.max(1, ...Object.values(used).map(v => v + 1)) + 'px';
   $('foot').textContent = `${PROGRAMMES.length} programmes in the database, last checked ${CHECKED}. Rules and dates change, so confirm on the official page before you apply or pay any fee.`;
 }
@@ -80,6 +90,18 @@ for (const id of ['q', 'region', 'fund', 'noielts']) $(id).addEventListener('inp
 $('results').addEventListener('click', e => { const t = e.target.closest('[data-tab]'), s = e.target.closest('[data-save]');
   if (t) { tab = t.dataset.tab; draw(); $('tab-' + tab).focus(); }
   if (s) { const id = s.dataset.save; saved = saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id]; store(); draw(); document.querySelector(`[data-save="${id}"]`)?.focus(); } });
+
+// Reminders: a calendar file, so the phone's own calendar rings even when this site is closed
+let downloads = null; window.claude?.use?.('downloads').then(d => downloads = d, () => {});
+$('ics').onclick = async () => {
+  const data = calendar(bookmarks(PROGRAMMES, saved, profile())), filename = 'scholarship-deadlines.ics', say = t => $('icsMsg').textContent = t;
+  try {
+    if (downloads) await downloads.save({ filename, data });
+    else if (window.claude) return say('The file could not be saved here. Use the Google Calendar links below.');
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/calendar' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); }
+    say('Open the file and add the events to your calendar. Do this again when you add bookmarks.');
+  } catch { say('The file was not saved. Try again, or use the Google Calendar links below.'); }
+};
 
 // Transcript reading: PDF text is read in the browser. Photos and scans go to Claude, when the page runs on claude.ai.
 const PDF = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';

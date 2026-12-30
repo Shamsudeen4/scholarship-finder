@@ -22,5 +22,16 @@ a.equal(kd(now),'2027-01-03');a.equal(kd(new Date(2027,0,4)),'2027-03-21');a.equ
 a.equal(st('kaust'),'fix');a.equal(st('cam-mcf'),'no');a.equal(st('cam-mcf',{nat:'Kenya'}),'ask');a.equal(R('hbku').route,'letter');a.equal(st('hbku',{grade:2.5}),'no');
 const C=new Function(fs.readFileSync(__dirname+'/data.js','utf8')+';return CONTINENTS')(),all=Object.values(C).flat();
 for(const c of new Set(L.map(x=>x.country)))a.ok(c==='Worldwide'||all.includes(c),c);
+// bookmarks and alarms
+const B=(ids,d=now)=>m.bookmarks(L,ids,{...p,countries:[]},d);
+a.deepEqual(B(['passau-cs','cw-shared','em-ediss','genoa','em-globe','em-maia']).map(x=>x.s.id),['em-globe','em-ediss','em-maia','passau-cs','genoa','cw-shared']);
+a.deepEqual(B(['em-globe','passau-cs'],new Date(2027,0,10)).map(x=>[x.s.id,x.days<0]),[['passau-cs',false],['em-globe',true]]);
+a.equal(B(['kaust'],new Date(2027,0,4))[0].s.deadline,'2027-03-21');
+const D=(d)=>m.reminders(B(['em-ediss'],d)[0]).map(r=>r.n+':'+r.day);
+a.deepEqual(D(now),['7:20270105','3:20270109','0:20270112']);a.deepEqual(D(new Date(2027,0,7)),['3:20270109','0:20270112']);a.deepEqual(D(new Date(2027,0,12)),['0:20270112']);a.deepEqual(D(new Date(2027,0,13)),[]);
+a.deepEqual(m.reminders(B(['pavia-finance'])[0]).map(r=>r.day),['20270113','20270117','20270120']);
+const ics=m.calendar(B(L.map(x=>x.id)),now),ev=ics.split('BEGIN:VEVENT').length-1;
+a.equal(ev,ics.split('END:VALARM').length-1);a.ok(ics.split('\r\n').every(l=>Buffer.byteLength(l)<=75));a.ok(!/[^\r]\n/.test(ics));a.equal(new Set(ics.match(/UID:.*/g)).size,ev);
+fs.writeFileSync(require('os').tmpdir()+'/sf.ics',ics);
 a.equal(new Set(L.map(x=>x.id)).size,L.length);
 console.log('all passed',L.length,'entries;',m.search(L,p,now).map(x=>x.s.id+':'+x.status).join(' '));

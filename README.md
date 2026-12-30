@@ -4,3 +4,24 @@ Static site, no build step. Serve the folder (`python3 -m http.server`) and open
 - `match.js`: decides if a person qualifies, sorts bookmarks and builds the calendar alarms.
 - `app.js`, `index.html`, `style.css`: the page.
 Reading photos of transcripts only works where the page runs on claude.ai. PDFs with real text work anywhere.
+
+## Email reminders
+
+Students join with their email under **My bookmarks**. There are no passwords: they get a sign-in link that works once, for 30 minutes. Every day at 07:00 UTC, `api/reminders.js` emails anyone with a bookmark closing in 1 week, 3 days or today. If a day is missed, the next run catches up. Each reminder is sent once.
+
+Without the settings below the site still works, and the email box stays hidden.
+
+### Set up on Vercel
+
+1. Import this repository as a new Vercel project.
+2. In the project, open **Storage** and add a Neon Postgres database. This sets `DATABASE_URL`. The tables are created on first use.
+3. Add the other settings from `.env.example` under **Settings > Environment Variables**. Keep them out of the code.
+4. Redeploy, open the site, bookmark something and join with your own email.
+
+Gmail is fine for a first test, but it limits how many emails you can send in a day. Use an email service with your own domain before many students join.
+
+### Run it locally
+
+Copy `.env.example` to `.env`, fill it in, then run `npm install` and `npm run dev`.
+
+`npm test` checks the matching rules. `npm run test:server` checks accounts and emails, and needs `DATABASE_URL` set to an empty local Postgres database, because it deletes what is there.

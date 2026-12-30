@@ -36,6 +36,12 @@
 <div class="time" id="time" aria-label="Deadlines by month"></div>
 <div class="bar" id="tabs"></div>
 <div class="filt"><input id="q" type="search" placeholder="Search school or scholarship" aria-label="Search"><select id="region" aria-label="State or region"></select><select id="fund" aria-label="Funding"><option value="">All programmes</option><option value="1">Scholarships only</option></select><select id="noielts" aria-label="IELTS"><option value="">With or without IELTS</option><option value="1">No IELTS needed for me</option></select></div>
+<div id="account" hidden><h3>Email reminders</h3>
+<form id="join"><p>Get an email 1 week before, 3 days before and on the last day. It also saves your bookmarks, so you can open them on any device. Already joined? Use the same email to sign in.</p>
+<div class="row"><input id="email" type="email" required autocomplete="email" placeholder="Your email address" aria-label="Your email address"><button type="submit" id="joinGo">Send my sign-in link</button></div><p class="small">No password needed. We store only your email and your bookmarks.</p></form>
+<div id="member"><p>Signed in as <strong id="who"></strong></p><label class="check"><input type="checkbox" id="mailOn">Email me before my bookmarks close</label>
+<div class="row"><button type="button" id="signOut">Sign out</button><button type="button" id="wipe">Delete my account</button></div></div>
+<p id="accMsg" role="status"></p></div>
 <div id="remind" hidden><h3>Deadline alarms</h3><p id="remindText"></p><button type="button" id="ics">Add alarms to my calendar</button><p class="small" id="icsMsg" role="status"></p></div>
 <div id="list"></div><p class="small" id="foot" style="margin-top:22px"></p></main></div>
 <a class="jump" id="jump" href="#results"></a>

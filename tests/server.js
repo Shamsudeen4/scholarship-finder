@@ -1,0 +1,70 @@
+// Needs a throwaway Postgres in DATABASE_URL. Mail goes to a fake local server.
+const assert = require('assert'), { SMTPServer } = require('smtp-server');
+const PORT = 3457, MAIL = 3458, SITE = 'http://localhost:' + PORT;
+if (!/localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL || '')) throw new Error('Set DATABASE_URL to a local test database.');
+Object.assign(process.env, { SITE_URL: SITE, SMTP_URL: `smtp://127.0.0.1:${MAIL}?ignoreTLS=true`, MAIL_FROM: 'Test <test@example.com>', CRON_SECRET: 'x'.repeat(24) });
+const { query, close } = require('../lib/db.js'), { due } = require('../lib/due.js'), { run } = require('../api/reminders.js');
+const mails = []; let refuse = false;
+const smtp = new SMTPServer({ authOptional: true, disabledCommands: ['STARTTLS'], onData(s, _, cb) { let t = ''; s.on('data', c => t += c).on('end', () => { if (refuse) return cb(new Error('no')); mails.push({ to: s.id && this, text: t.replace(/=\r\n/g, '').replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) }); cb(); }); } });
+const call = async (method, path, body, cookie, headers = { 'Content-Type': 'application/json' }) => { const r = await fetch(`${SITE}/api/${path}`, { method, headers: { ...headers, ...(cookie && { Cookie: cookie }) }, body: body && (typeof body === 'string' ? body : JSON.stringify(body)) }); const t = await r.text(); let d; try { d = JSON.parse(t); } catch { d = t; } return { s: r.status, d, c: r.headers.get('set-cookie')?.split(';')[0], raw: r.headers.get('set-cookie') }; };
+const linkIn = m => /#login-([\w-]{43})/.exec(m.text)[1];
+const at = (y, m, d) => new Date(Date.UTC(y, m - 1, d, 7));
+(async () => {
+  await new Promise(r => smtp.listen(MAIL, r)); const web = await require('./dev.js')(PORT);
+  // Two first requests at once must not clash while creating tables
+  assert.deepEqual((await Promise.all([call('GET', 'account'), call('GET', 'account')])).map(r => r.d.user), [null, null]);
+  await query('truncate users, logins, sent, sessions restart identity');
+
+  // Sign in
+  for (const email of ['', 'no', 'a@b', 'a@b.co\r\nBcc: x@y.co', 'a@b.co,c@d.co']) assert.equal((await call('POST', 'login', { email })).s, 400, email);
+  assert.equal((await call('POST', 'login', 'email=a@b.co', null, { 'Content-Type': 'application/x-www-form-urlencoded' })).s, 415);
+  assert.equal((await call('POST', 'login', '{bad')).s, 400);
+  assert.equal((await call('POST', 'login', { email: ' Ada@Example.com ', saved: ['em-ediss', 'not-real', 'em-ediss'] })).s, 200);
+  const t = linkIn(mails[0]); assert.ok(!JSON.stringify(await query('select * from logins')).includes(t), 'only the hash is stored');
+  assert.equal((await call('POST', 'verify', { token: 'x' })).s, 400); assert.equal((await call('POST', 'verify', {})).s, 400);
+  const both = await Promise.all([call('POST', 'verify', { token: t, saved: ['passau-cs'] }), call('POST', 'verify', { token: t })]);
+  assert.deepEqual(both.map(r => r.s).sort(), [200, 400], 'link works once');
+  const ok = both.find(r => r.s === 200), ada = ok.c; assert.match(ok.raw, /HttpOnly/);
+  assert.equal(ok.d.user.email, 'ada@example.com'); assert.ok(ok.d.user.saved.includes('em-ediss'));
+  // Old links expire
+  await call('POST', 'login', { email: 'old@example.com' }); await query(`update logins set created = now() - interval '31 minutes' where email = 'old@example.com'`);
+  assert.equal((await call('POST', 'verify', { token: linkIn(mails[1]) })).s, 400);
+  // Rate limit
+  const codes = []; for (let i = 0; i < 4; i++) codes.push((await call('POST', 'login', { email: 'spam@example.com' })).s); assert.deepEqual(codes, [200, 200, 200, 429]);
+
+  // Bookmarks
+  assert.equal((await call('PUT', 'account', { saved: [] })).s, 401);
+  assert.deepEqual((await call('PUT', 'account', { saved: ['em-ediss', 'em-maia', 'cw-shared', '<x>'] }, ada)).d.user.saved, ['em-ediss', 'em-maia', 'cw-shared']);
+  assert.equal((await call('GET', 'account', null, ada)).d.user.saved.length, 3);
+
+  // Which reminder is due (EDISS closes 12 January, KAUST 3 January then 21 March)
+  const st = (id, d) => due([id], d).map(x => x.stage + ':' + x.days).join();
+  assert.deepEqual([4, 5, 8, 9, 11, 12, 13].map(d => st('em-ediss', at(2027, 1, d))), ['', '7:7', '7:4', '3:3', '3:1', '0:0', '']);
+  assert.equal(st('kaust', at(2027, 3, 14)), '7:7'); assert.equal(st('cw-shared', at(2027, 1, 5)), '');
+
+  // Daily job
+  assert.equal((await call('GET', 'reminders')).s, 401); assert.equal((await call('GET', 'reminders', null, null, { Authorization: 'Bearer wrong' })).s, 401);
+  mails.length = 0; const n = async (...d) => { const r = await run(at(...d)); return r.sent; };
+  assert.equal(await n(2027, 1, 4), 0);
+  assert.deepEqual((await Promise.all([run(at(2027, 1, 5)), run(at(2027, 1, 5))])).map(r => r.sent).sort(), [0, 1], 'two runs, one email');
+  assert.match(mails[0].text, /1 week left/); assert.match(mails[0].text, /EDISS/); assert.match(mails[0].text, /List-Unsubscribe-Post/i);
+  assert.equal(await n(2027, 1, 6), 0); refuse = true; const bad = await run(at(2027, 1, 9)); assert.deepEqual([bad.sent, bad.failed], [0, 1]); refuse = false;
+  assert.equal(await n(2027, 1, 10), 1, 'failed email is retried'); assert.match(mails[1].text, /2 days left/);
+  assert.equal(await n(2027, 1, 11), 0); assert.equal(await n(2027, 1, 12), 1); assert.match(mails[2].text, /closes today/); assert.equal(await n(2027, 1, 13), 0);
+
+  // Stop the emails. Opening the link alone changes nothing, and signing in again does not restart them
+  const off = /api\/(unsubscribe\?u=[\w-]{43})/.exec(mails[0].text)[1];
+  await call('GET', off); assert.equal((await call('GET', 'account', null, ada)).d.user.remind, true);
+  await call('POST', off, 'List-Unsubscribe=One-Click', null, { 'Content-Type': 'application/x-www-form-urlencoded' }); assert.equal((await call('GET', 'account', null, ada)).d.user.remind, false);
+  assert.equal(await n(2027, 2, 12), 0);
+  await call('POST', 'login', { email: 'ada@example.com' }); const again = await call('POST', 'verify', { token: linkIn(mails.at(-1)) }); assert.equal(again.d.user.remind, false); assert.equal(again.d.user.saved.length, 3);
+  await call('PUT', 'account', { remind: true }, ada); assert.equal(await n(2027, 2, 12), 1);
+
+  // Sign out and delete
+  await call('POST', 'account', {}, ada); assert.equal((await call('GET', 'account', null, ada)).d.user, null);
+  assert.equal((await call('DELETE', 'account', {}, again.c)).s, 200);
+  assert.deepEqual(await query(`select (select count(*)::int from users) u, (select count(*)::int from sessions) s, (select count(*)::int from sent) t, (select count(*)::int from logins where email = 'ada@example.com') l`), [{ u: 0, s: 0, t: 0, l: 0 }]);
+  // Missing settings switch the feature off instead of half working
+  const keep = process.env.SMTP_URL; delete process.env.SMTP_URL; assert.equal((await call('GET', 'account')).s, 503); process.env.SMTP_URL = keep;
+  console.log('server tests passed'); web.close(); web.closeAllConnections(); smtp.close(); await close();
+})().catch(e => { console.error(e); process.exit(1); });

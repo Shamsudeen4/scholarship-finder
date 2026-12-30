@@ -1,0 +1,19 @@
+{
+  "name": "scholarship-finder",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test": "node test.js",
+    "test:server": "node tests/server.js",
+    "dev": "node tests/dev.js"
+  },
+  "dependencies": {
+    "nodemailer": "^11.4.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "smtp-server": "^3.23.5"
+  }
+}

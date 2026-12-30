@@ -23,6 +23,7 @@ const load = d => { if (!d?.v) return; for (const e of inputs) if (e.id in d.v) 
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(state())); } catch {} };
 try { load(JSON.parse(localStorage.getItem(KEY))); } catch {}
 
+let online = false, user = null, timer;
 const num = id => $(id).value === '' ? NaN : +$(id).value;
 const profile = () => ({ nat: $('nat').value, age: num('age') || 0, level: $('level').value, field: $('field').value, grade: num('grade'), best: num('best'), pass: num('pass'),
   studied: $('studied').value, taught: !!$('taught').value, years: num('years') || 0, ielts: num('ielts') || 0, toefl: num('toefl') || 0, gre: !!$('gre').value,
@@ -47,6 +48,9 @@ function draw() {
   const marks = bookmarks(PROGRAMMES, saved, p), soon = marks.filter(x => x.days !== null && x.days >= 0 && x.days <= 7), dated = marks.filter(x => x.days !== null && x.days >= 0);
   $('soon').hidden = !soon.length;
   $('soon').innerHTML = `<strong>Apply now. ${soon.length} of your bookmarks ${soon.length === 1 ? 'closes' : 'close'} within a week.</strong><ul>${soon.map(x => `<li><a href="${x.s.url}" target="_blank" rel="noopener">${x.s.name}</a>, ${x.s.uni}: ${x.days ? x.days + (x.days === 1 ? ' day left' : ' days left') : 'closes today'}</li>`).join('')}</ul>`;
+  $('account').hidden = tab !== 'saved' || !online;
+  $('join').hidden = !!user; $('member').hidden = !user;
+  if (user) { $('who').textContent = user.email; $('mailOn').checked = user.remind; }
   $('remind').hidden = tab !== 'saved' || !dated.length;
   $('remindText').textContent = `Get an alarm 1 week before, 3 days before and on the last day for ${dated.length === 1 ? 'your bookmark' : `all ${dated.length} bookmarks`} with a date.` + (marks.length > dated.length ? ' Bookmarks that are closed or have no date yet are left out.' : '');
   let all = search(PROGRAMMES, p);
@@ -89,7 +93,46 @@ $('continents').onclick = e => { const c = e.target.dataset.go; if (c) pick(x =>
 for (const id of ['q', 'region', 'fund', 'noielts']) $(id).addEventListener('input', draw);
 $('results').addEventListener('click', e => { const t = e.target.closest('[data-tab]'), s = e.target.closest('[data-save]');
   if (t) { tab = t.dataset.tab; draw(); $('tab-' + tab).focus(); }
-  if (s) { const id = s.dataset.save; saved = saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id]; store(); draw(); document.querySelector(`[data-save="${id}"]`)?.focus(); } });
+  if (s) { const id = s.dataset.save; saved = saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id]; store(); push(); draw(); document.querySelector(`[data-save="${id}"]`)?.focus(); } });
+
+// Account: only where the site has its server. Bookmarks still work on this device without it.
+const DIRTY = KEY + '-unsent', flag = v => { try { v ? localStorage.setItem(DIRTY, '1') : localStorage.removeItem(DIRTY); } catch {} }, unsent = () => { try { return !!localStorage.getItem(DIRTY); } catch { return false; } };
+const note = t => $('accMsg').textContent = t;
+async function api(method, path, body) {
+  const r = await fetch('/api/' + path, { method, keepalive: true, headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(body || {}) });
+  const d = await r.json().catch(() => null);
+  if (!r.ok || !d) throw Object.assign(new Error(d?.error || 'Something went wrong. Please try again.'), { status: r.status });
+  return d;
+}
+const lost = e => { if (e.status === 401) { user = null; note('Please sign in again to keep your bookmarks saved.'); draw(); } };
+let queue = Promise.resolve();
+const save = () => { clearTimeout(timer); timer = null; const sent = saved.join(); return queue = queue.then(() => api('PUT', 'account', { saved })).then(() => { if (saved.join() === sent) flag(false); }, lost); };
+const push = () => { if (!user) return; flag(true); clearTimeout(timer); timer = setTimeout(save, 400); };
+addEventListener('pagehide', () => { if (timer) save(); });
+const welcome = u => { user = u; const mix = [...new Set([...u.saved, ...saved])]; if (unsent()) { saved = mix; push(); } else saved = u.saved; store(); };
+async function connect() {
+  if (window.claude || !location.protocol.startsWith('http')) return;
+  const link = /^#login-([\w-]{43})$/.exec(location.hash);
+  if (link) { history.replaceState(null, '', location.pathname); tab = 'saved'; }
+  try {
+    if (link) try { const d = await api('POST', 'verify', { token: link[1], saved }); flag(false); welcome(d.user); note(d.user.remind ? 'You are signed in and email reminders are on.' : 'You are signed in. Email reminders are off.'); } catch (e) { note(e.message); }
+    if (!user) { const d = await api('GET', 'account'); if (d.user) welcome(d.user); }
+    online = true;
+  } catch { online = false; }
+  draw();
+  if (link) $('account').scrollIntoView({ block: 'center' });
+}
+// The emailed link can open in a tab that is already on this page
+addEventListener('hashchange', () => { if (location.hash.startsWith('#login-')) connect(); });
+$('join').addEventListener('submit', async e => { e.preventDefault(); $('joinGo').disabled = true; note('Sending…');
+  try { await api('POST', 'login', { email: $('email').value, saved }); note('Check your email and open the link. If it is not there, look in spam.'); } catch (x) { note(x.message); }
+  $('joinGo').disabled = false; });
+$('mailOn').onchange = async () => { try { user = (await api('PUT', 'account', { remind: $('mailOn').checked })).user; note(user.remind ? 'Email reminders are on.' : 'Email reminders are off.'); } catch (x) { note(x.message); lost(x); } draw(); };
+$('signOut').onclick = async () => { try { if (unsent()) await save(); await api('POST', 'account'); user = null; saved = []; flag(false); store(); note('Signed out. Your bookmarks are safe in your account.'); } catch (x) { note(x.message); } draw(); };
+let sure = false;
+$('wipe').onclick = async () => { if (!sure) { sure = true; $('wipe').textContent = 'Yes, delete it'; return note('This deletes your email and saved bookmarks from our server. Tap again to confirm.'); }
+  try { clearTimeout(timer); timer = null; await api('DELETE', 'account'); user = null; flag(false); note('Your account is deleted. Bookmarks on this device stay here.'); } catch (x) { note(x.message); }
+  sure = false; $('wipe').textContent = 'Delete my account'; draw(); };
 
 // Reminders: a calendar file, so the phone's own calendar rings even when this site is closed
 let downloads = null; window.claude?.use?.('downloads').then(d => downloads = d, () => {});
@@ -135,7 +178,7 @@ $('file').addEventListener('change', async e => {
   e.target.value = '';
 });
 new IntersectionObserver(([e]) => $('jump').hidden = e.isIntersecting).observe($('results'));
-const start = d => { load(d); draw(); };
+const start = d => { load(d); draw(); connect(); };
 window.claude?.hot?.snapshot?.(state);
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start();
 }

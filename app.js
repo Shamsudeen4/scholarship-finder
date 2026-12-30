@@ -8,16 +8,26 @@ const ROUTES = { letter:'No IELTS needed: they accept an English proficiency let
 const KEYS = { ok:'Met', ask:'Confirm', fix:'Missing', no:'Not met' };
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const opts = o => Object.entries(o).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+const PAGES = ['home', 'profile', 'matches', 'bookmarks', 'account'], STEPS = ['Studies', 'About you', 'Papers', 'Places'];
+// West to east, so the windows run from sunrise to night
+const SCENES = { 'North America':'na', 'Europe':'eu', 'Africa':'af', 'Middle East':'me', 'Asia':'as', 'Oceania':'oc' };
+const scene = s => SCENES[Object.keys(CONTINENTS).find(c => CONTINENTS[c].includes(s.country))] || 'ww';
+const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 $('field').innerHTML = opts(FIELDS);
 $('nat').innerHTML = NATS.map(n => `<option>${n}</option>`).join('');
 const tick = (id, text, on) => `<label><input type="checkbox" id="${id}" ${on ? 'checked' : ''}>${text}</label>`;
 $('docs').innerHTML = Object.entries(DOCS).map(([k, t]) => tick('d-' + k, t, ['transcript','degree','passport','moi'].includes(k))).join('');
 $('countries').innerHTML = COUNTRIES.map((c, i) => tick('c-' + i, c, true)).join('');
-$('continents').innerHTML = Object.keys(CONTINENTS).map(c => `<button type="button" data-go="${c}">${c}</button>`).join('');
+$('continents').innerHTML = Object.keys(SCENES).map(c => `<button type="button" data-go="${c}">${c}</button>`).join('');
+$('arcade').innerHTML = Object.entries(SCENES).map(([c, k]) => { const n = PROGRAMMES.filter(s => CONTINENTS[c].includes(s.country)).length;
+  return `<button type="button" data-go="${c}"><span><b>${c}</b><small>${n} ${n === 1 ? 'programme' : 'programmes'}</small></span><svg viewBox="0 0 236 322" aria-hidden="true"><path fill="#7a1b43" d="M0 322V118A118 118 0 0 1 236 118V322Z"/><path fill="#8f2a54" d="M0 322V118A118 118 0 0 1 118 0V10A108 108 0 0 0 10 118V322Z"/><path fill="#35071b" d="M10 322V118A108 108 0 0 1 226 118V322Z"/><g clip-path="url(#arch)" transform="translate(12 22)"><g class="sc"><use href="#s-${k}" width="200" height="300"/></g><path fill="#35071b" opacity=".3" d="M0 300V100A100 100 0 0 1 200 100A94 88 0 0 0 13 114V300Z"/></g></svg></button>`; }).join('');
+$('place').innerHTML = '<option value="all">Everywhere</option>' + Object.keys(SCENES).map(c => `<option>${c}</option>`).join('') + '<option value="own">My own choice</option>';
 $('nat').value = 'Bangladesh';
+if (!window.claude) { $('scan').textContent = 'Optional. Choose a PDF and we fill in your grade for you to check. It is read on your device and never uploaded.'; $('file').accept = '.pdf,.txt'; }
+$('about').textContent = `${PROGRAMMES.length} programmes, last checked ${CHECKED}. Rules and dates change, so confirm on the official page before you apply or pay any fee.`;
 
-const inputs = [...$('form').querySelectorAll('input:not([type=file]),select')];
-let saved = [], tab = 'open', touched = false;
+const inputs = [...$('form').querySelectorAll('input:not([type=file]),select')], sets = [...$('form').querySelectorAll('fieldset')];
+let saved = [], tab = 'open', touched = false, page = 'home', step = 0, find = '';
 const state = () => ({ v: Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value])), saved, touched });
 const load = d => { if (!d?.v) return; for (const e of inputs) if (e.id in d.v) e.type === 'checkbox' ? e.checked = d.v[e.id] : e.value = d.v[e.id]; saved = d.saved || []; touched = d.touched; };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(state())); } catch {} };
@@ -29,71 +39,127 @@ const profile = () => ({ nat: $('nat').value, age: num('age') || 0, level: $('le
   studied: $('studied').value, taught: !!$('taught').value, years: num('years') || 0, ielts: num('ielts') || 0, toefl: num('toefl') || 0, gre: !!$('gre').value,
   docs: Object.fromEntries(Object.keys(DOCS).map(k => [k, $('d-' + k).checked])), countries: COUNTRIES.filter((c, i) => $('c-' + i).checked) });
 
-const item = c => `<li class="${c.state}" data-k="${KEYS[c.state]}">${c.text}</li>`;
+const item = c => `<li class="${c.state}"><b>${KEYS[c.state]}</b><span>${esc(c.text)}</span></li>`;
+const left = d => d < 0 ? 'Closed' : d === 0 ? 'Closes today' : d === 1 ? 'day left' : 'days left';
+const day = iso => `${+iso.slice(8)} ${MON[iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
+const where = s => s.region === 'Erasmus Mundus' ? s.uni + (s.uni === s.region ? ', several countries in Europe' : ', Erasmus Mundus') : s.uni + ', ' + (s.region === 'Nationwide' ? s.country : s.region + (s.uni === s.region ? '' : ', ' + s.country));
+let opened = new Set();
 function card({ s, days, status, checks, route }) {
-  const [, m, d] = (s.deadline || '').split('-'), open = checks.filter(c => c.state !== 'ok').sort((a, b) => 'no fix ask'.indexOf(a.state) - 'no fix ask'.indexOf(b.state)), ok = checks.filter(c => c.state === 'ok');
-  const wait = s.opens ? daysLeft(s.opens) : 0, on = saved.includes(s.id);
-  return `<article id="p-${s.id}"><div class="date">${days === null ? (s.later ? 'Next round' : 'Open now') : `<b>${+d}</b> ${MON[m - 1]} ${s.deadline.slice(0, 4)}<em class="${days <= 21 ? 'soon' : ''}">${days < 0 ? 'Closed' : days ? days + (days === 1 ? ' day left' : ' days left') : 'Closes today'}</em>`}</div>
-<p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${s.name}</h3><p>${s.uni}, ${s.region === 'Nationwide' ? s.country : s.region + (s.region === 'Erasmus Mundus' || s.uni === s.region ? '' : ', ' + s.country)}</p><p class="money">${s.money}</p><p>${ROUTES[route]}</p>
-${open.length ? `<ul>${open.map(item).join('')}</ul>` : ''}<details ${status === 'ready' ? 'open' : ''}><summary>What you already meet (${ok.length})</summary><ul>${ok.map(item).join('')}</ul></details>
-<p class="small">${[wait > 0 ? `Opens ${+s.opens.slice(8)} ${MON[s.opens.slice(5, 7) - 1]}.` : '', s.later, s.dateNote, ...(s.notes || []), s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' ')}</p>
-<div class="act"><a href="${s.url}" target="_blank" rel="noopener">Official page</a><button type="button" data-save="${s.id}" aria-pressed="${on}">${on ? 'Bookmarked' : 'Bookmark'}</button>${tab === 'saved' && days >= 0 && days !== null ? `<a href="${googleLink({ s, days }).replace(/&/g, '&amp;')}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}</div></article>`;
+  const open = checks.filter(c => c.state !== 'ok').sort((a, b) => 'no fix ask'.indexOf(a.state) - 'no fix ask'.indexOf(b.state)), ok = checks.filter(c => c.state === 'ok');
+  const wait = s.opens ? daysLeft(s.opens) : 0, on = saved.includes(s.id), n = k => open.filter(c => c.state === k).length;
+  const sum = [n('no') && `${n('no')} not met`, n('fix') && `${n('fix')} missing`, n('ask') && `${n('ask')} to confirm`, `${ok.length} met`].filter(Boolean).join(', ');
+  const why = open.find(c => c.state === (status === 'no' ? 'no' : 'fix'));
+  return `<article id="p-${s.id}"><svg viewBox="0 0 200 300" aria-hidden="true"><use href="#s-${scene(s)}"/></svg><div><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${ROUTES[route]}</p>${why ? `<p class="tag ${why.state}">${esc(why.text)}</p>` : ''}</div>
+<div class="when">${days === null ? `<b>${s.later ? 'Opens later' : 'Open now'}</b>` : `${days > 0 ? `<p class="num ${days <= 21 ? 'hot' : ''}">${days}</p>` : ''}<span class="${days <= 21 ? 'hot' : ''}">${left(days)}</span><span>${day(s.deadline)}</span>`}</div>
+<div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button><a href="${esc(s.url)}" target="_blank" rel="noopener">Official page</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink({ s, days }))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}</div>
+<details data-id="${s.id}" ${opened.has(s.id) ? 'open' : ''}><summary>Rules: ${sum}</summary><ul>${[...open, ...ok].map(item).join('')}</ul><p class="soft small">${esc([wait > 0 ? `Opens ${day(s.opens)}.` : '', s.later, s.dateNote, ...(s.notes || []), s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' '))}</p></details></article>`;
 }
 
 function draw() {
   const p = profile(), g = germanGrade(p.grade, p.best, p.pass);
-  $('sample').hidden = touched;
+  $('sample').hidden = $('example').hidden = touched;
   $('conv').textContent = g === null ? 'Enter a grade between the lowest pass and the best possible.' : '';
   $('conv').hidden = g !== null;
-  const marks = bookmarks(PROGRAMMES, saved, p), soon = marks.filter(x => x.days !== null && x.days >= 0 && x.days <= 7), dated = marks.filter(x => x.days !== null && x.days >= 0);
-  $('soon').hidden = !soon.length;
-  $('soon').innerHTML = `<strong>Apply now. ${soon.length} of your bookmarks ${soon.length === 1 ? 'closes' : 'close'} within a week.</strong><ul>${soon.map(x => `<li><a href="${x.s.url}" target="_blank" rel="noopener">${x.s.name}</a>, ${x.s.uni}: ${x.days ? x.days + (x.days === 1 ? ' day left' : ' days left') : 'closes today'}</li>`).join('')}</ul>`;
-  $('account').hidden = tab !== 'saved' || !online;
-  $('join').hidden = !!user; $('member').hidden = !user;
-  if (user) { $('who').textContent = user.email; $('mailOn').checked = user.remind; }
-  $('remind').hidden = tab !== 'saved' || !dated.length;
-  $('remindText').textContent = `Get an alarm 1 week before, 3 days before and on the last day for ${dated.length === 1 ? 'your bookmark' : `all ${dated.length} bookmarks`} with a date.` + (marks.length > dated.length ? ' Bookmarks that are closed or have no date yet are left out.' : '');
+  $('d-waec').parentNode.hidden = !WA.includes(p.nat);
+
+  // Matches
+  const same = f => COUNTRIES.every(c => f(c) === p.countries.includes(c));
+  $('place').value = same(() => true) ? 'all' : Object.keys(SCENES).find(c => same(inside(c))) || 'own';
+  $('place').lastElementChild.hidden = $('place').value !== 'own';
   let all = search(PROGRAMMES, p);
+  const count = (l, k) => l.filter(x => !x.later && x.status === k).length, live = count(all, 'ready') + count(all, 'ask');
+  $('liveN').textContent = live; $('liveT').textContent = `${live === 1 ? 'scholarship or course you' : 'scholarships and courses you'} can apply to, or likely can`;
   const regions = [...new Set(all.map(x => x.s.region))].filter(r => r !== 'Nationwide').sort(), r0 = $('region').value;
   $('region').innerHTML = '<option value="">All states and regions</option>' + regions.map(r => `<option>${r}</option>`).join('');
   $('region').value = regions.includes(r0) ? r0 : '';
   const q = $('q').value.trim().toLowerCase();
   all = all.filter(x => (!$('region').value || x.s.region === $('region').value) && (!$('fund').value || x.s.funded) && (!$('noielts').value || x.noIelts) && (x.s.name + x.s.uni + x.s.country + x.s.region).toLowerCase().includes(q));
   const later = all.filter(x => x.later); all = all.filter(x => !x.later);
-  const n = k => all.filter(x => x.status === k).length, good = n('ready') + n('ask');
+  const n = k => count(all, k), good = n('ready') + n('ask');
   $('head').textContent = good ? `${n('ready')} ready, ${n('ask')} likely` : 'No matches yet';
-  $('sub').textContent = `You meet every rule we found for ${n('ready')}. ${n('ask')} more look possible, with details to confirm. ${n('fix')} ${n('fix') === 1 ? 'needs' : 'need'} something you can still get.`;
-  document.querySelector('.filt').hidden = tab === 'saved';
-  if (tab === 'saved') {
-    $('head').textContent = marks.length ? `${marks.length} ${marks.length === 1 ? 'bookmark' : 'bookmarks'}` : 'My bookmarks';
-    $('sub').textContent = dated.length ? `Next deadline: ${dated[0].s.name}, ${dated[0].days === 0 ? 'today' : dated[0].days === 1 ? 'tomorrow' : `in ${dated[0].days} days`}.` : 'Keep the scholarships you like here, with the days left for each one.';
-  }
-  $('jump').textContent = `See ${good} ${good === 1 ? 'match' : 'matches'}`;
-  const T = { open: ['Can apply or likely', good], fix: [NAMES.fix, n('fix')], no: [NAMES.no, n('no')], later: ['Opens later', later.length], saved: ['My bookmarks', marks.length] };
-  $('tabs').innerHTML = Object.entries(T).map(([k, [t, c]]) => `<button type="button" id="tab-${k}" data-tab="${k}" aria-pressed="${k === tab}">${t} (${c})</button>`).join('');
-  const show = tab === 'later' ? later : tab === 'saved' ? marks : all.filter(x => tab === 'open' ? ['ready', 'ask'].includes(x.status) : x.status === tab);
-  $('list').innerHTML = show.map(card).join('') || `<p style="padding:24px 0">${tab === 'saved' ? 'No bookmarks yet. Tap “Bookmark” on any scholarship and it will show here, nearest deadline first.' : !p.countries.length ? 'Pick at least one country.' : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more countries, or look under “Something missing”.'}</p>`;
-  $('d-waec').parentNode.hidden = !WA.includes(p.nat);
+  $('sub').textContent = good ? `You meet every rule we found for ${n('ready')}. ${n('ask')} more ${n('ask') === 1 ? 'looks' : 'look'} possible, with details to confirm.` : 'Try more places or clear a filter.';
+  const T = { open: ['Can apply or likely', good], fix: [NAMES.fix, n('fix')], later: ['Opens later', later.length], no: [NAMES.no, n('no')] };
+  $('tabs').innerHTML = Object.entries(T).map(([k, [t, c]]) => `<button type="button" id="tab-${k}" data-tab="${k}" aria-pressed="${k === tab}">${t} <span>${c}</span></button>`).join('');
+  const show = tab === 'later' ? later : all.filter(x => tab === 'open' ? ['ready', 'ask'].includes(x.status) : x.status === tab);
+  $('list').innerHTML = page !== 'matches' ? '' : show.map(card).join('') || `<div class="empty"><p>${!p.countries.length ? 'You have not picked any country yet.' : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more places, or look under “Something missing”.'}</p><button type="button" class="btn" data-go="all">Search everywhere</button></div>`;
+  $('foot').textContent = `${PROGRAMMES.length} programmes in the database, last checked ${CHECKED}.`;
+
+  // One programme opened from the home page
+  $('one').hidden = !find; $('filters').hidden = !!find; if (find) $('example').hidden = true;
+  if (find) { const x = fit(bookmarks(PROGRAMMES, [find], p)[0], p); $('head').textContent = 'Closing soon'; $('sub').textContent = touched ? 'Checked against your details.' : 'Checked against an example student. Enter your details to see where you stand.'; $('list').innerHTML = card(x); }
+
+  // Bookmarks
+  const marks = bookmarks(PROGRAMMES, saved, p).map(x => fit(x, p)), dated = marks.filter(x => x.days !== null && x.days >= 0), soon = dated.filter(x => x.days <= 7);
+  $('navCount').hidden = !marks.length; $('navCount').textContent = marks.length;
+  $('bHead').textContent = marks.length ? `${marks.length} ${marks.length === 1 ? 'bookmark' : 'bookmarks'}` : 'My bookmarks';
+  $('bSub').textContent = dated.length ? `Next deadline: ${dated[0].s.name}, ${dated[0].days === 0 ? 'today' : dated[0].days === 1 ? 'tomorrow' : `in ${dated[0].days} days`}.` : 'Keep the scholarships you like here, nearest deadline first.';
+  $('soon').hidden = !soon.length;
+  $('soon').innerHTML = `<strong>Apply now. ${soon.length} of your bookmarks ${soon.length === 1 ? 'closes' : 'close'} within a week.</strong><ul>${soon.map(x => `<li><a href="${esc(x.s.url)}" target="_blank" rel="noopener">${esc(x.s.name)}</a>, ${esc(x.s.uni)}: ${x.days ? x.days + ' ' + left(x.days) : 'closes today'}</li>`).join('')}</ul>`;
+  $('remind').hidden = !dated.length;
+  $('remindText').textContent = `Get reminded 1 week before, 3 days before and on the last day for ${dated.length === 1 ? 'your bookmark' : `all ${dated.length} bookmarks`} with a date.`;
+  $('mailMe').textContent = !user ? 'Email me reminders' : user.remind ? 'Email reminders are on' : 'Turn on email reminders';
+  $('marks').innerHTML = page !== 'bookmarks' ? '' : marks.map(card).join('') || '<div class="empty"><p>No bookmarks yet. Tap “Bookmark” on any scholarship and it shows here with the days left.</p><a class="btn" href="#matches">Find scholarships</a></div>';
+  timeline(dated);
+
+  // Account
+  $('join').hidden = !!user; $('member').hidden = !user; $('offline').hidden = online;
+  $('navAcc').textContent = user ? 'Account' : 'Sign in';
+  if (user) { $('who').textContent = user.email; $('mailOn').checked = user.remind; }
+}
+function timeline(show) {
   const now = new Date(), end = Math.max(60, ...show.map(x => x.days)) + 8, used = {};
   let months = '';
   for (let i = 1; i < 13; i++) { const f = new Date(now.getFullYear(), now.getMonth() + i, 1), x = Math.round((f - now) / 864e5) + 1; if (x < end) months += `<span style="left:${x / end * 100}%">${MON[f.getMonth()]}</span>`; }
-  $('time').innerHTML = months + show.filter(x => x.days !== null && x.days >= 0).map(x => { const b = Math.round(x.days / end * 40), k = used[b] = (used[b] ?? -1) + 1; return `<a class="${x.status}" href="#p-${x.s.id}" style="left:${x.days / end * 100}%;bottom:${6 + k * 18}px" title="${x.s.name}, ${x.s.uni}" aria-label="${x.s.name}, ${x.s.uni}, ${x.days} days left"></a>`; }).join('');
-  $('time').style.height = 24 + 18 * Math.max(1, ...Object.values(used).map(v => v + 1)) + 'px';
-  $('foot').textContent = `${PROGRAMMES.length} programmes in the database, last checked ${CHECKED}. Rules and dates change, so confirm on the official page before you apply or pay any fee.`;
+  $('time').hidden = show.length < 2;
+  $('time').innerHTML = months + show.map(x => { const b = Math.round(x.days / end * 30), k = used[b] = (used[b] ?? -1) + 1; return `<button type="button" class="${x.status}" data-to="p-${x.s.id}" style="left:${x.days / end * 100}%;bottom:${7 + k * 20}px" title="${esc(x.s.name)}" aria-label="${esc(x.s.name)}, ${x.days} ${left(x.days)}"></button>`; }).join('');
+  $('time').style.height = 26 + 20 * Math.max(1, ...Object.values(used).map(v => v + 1)) + 'px';
 }
+const NEXT = PROGRAMMES.map(s => current(s)).filter(s => s.deadline && !s.later && daysLeft(s.deadline) >= 0).sort((a, b) => a.deadline.localeCompare(b.deadline)).slice(0, 5);
+$('next').innerHTML = NEXT.map(s => { const d = daysLeft(s.deadline); return `<li><button type="button" data-find="${s.id}"><span><b class="num hot">${d || 'Today'}</b><span>${d ? left(d) : ''}</span></span><span style="color:inherit;font-size:16px"><h3>${esc(s.name)}</h3><span>${esc(where(s))}</span></span><svg viewBox="0 0 200 300" aria-hidden="true"><use href="#s-${scene(s)}"/></svg></button></li>`; }).join('');
+
+// Pages. The address keeps the page name, so the back button and shared links work.
+function go(to, keep) {
+  page = PAGES.includes(to) ? to : 'home';
+  for (const id of PAGES) $(id).hidden = id !== page;
+  document.querySelectorAll('nav a').forEach(a => a.hash === '#' + page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  if (!keep) try { history.pushState(null, '', '#' + page); } catch {}
+  find = ''; draw(); scrollTo(0, 0);
+}
+const focusPage = () => $(page).querySelector('div:not([hidden]) > h1, h1')?.focus({ preventScroll: true });
+function toStep(n) {
+  step = Math.max(0, Math.min(3, n));
+  sets.forEach((f, i) => f.hidden = i !== step);
+  $('steps').innerHTML = STEPS.map((t, i) => `<button type="button" data-step="${i}" class="${i < step ? 'done' : ''}" ${i === step ? 'aria-current="step"' : ''}>${t}</button>`).join('');
+  $('back').hidden = !step; $('fwd').textContent = step === 3 ? 'See my matches' : 'Next';
+  $('view').innerHTML = `<use href="#s-${['eu', 'af', 'as', 'me'][step]}"/>`;
+}
+const inside = c => x => CONTINENTS[c].includes(x) || x === 'Worldwide';
+const pick = f => { COUNTRIES.forEach((c, i) => $('c-' + i).checked = f(c)); store(); draw(); };
 const change = () => { touched = true; store(); draw(); };
 $('form').addEventListener('input', e => { if (e.target.id === 'file') return;
   if (e.target.id === 'scale' && $('scale').value) [$('best').value, $('pass').value] = $('scale').value.split(',');
   if (['best', 'pass'].includes(e.target.id)) $('scale').value = '';
   change(); });
-$('form').addEventListener('submit', e => e.preventDefault());
-const pick = f => () => { COUNTRIES.forEach((c, i) => $('c-' + i).checked = f(c)); change(); };
-$('all').onclick = pick(() => true); $('none').onclick = pick(() => false); 
-$('continents').onclick = e => { const c = e.target.dataset.go; if (c) pick(x => CONTINENTS[c].includes(x) || x === 'Worldwide')(); };
+$('form').addEventListener('submit', e => { e.preventDefault(); if (step === 3) { go('matches'); focusPage(); } else { toStep(step + 1); scrollTo(0, 0); $('steps').children[step].focus({ preventScroll: true }); } });
+$('back').onclick = () => { toStep(step - 1); $('steps').children[step].focus({ preventScroll: true }); };
+$('all').onclick = () => pick(() => true); $('none').onclick = () => pick(() => false);
+$('place').onchange = () => { const v = $('place').value; if (v !== 'own') pick(v === 'all' ? () => true : inside(v)); };
 for (const id of ['q', 'region', 'fund', 'noielts']) $(id).addEventListener('input', draw);
-$('results').addEventListener('click', e => { const t = e.target.closest('[data-tab]'), s = e.target.closest('[data-save]');
-  if (t) { tab = t.dataset.tab; draw(); $('tab-' + tab).focus(); }
-  if (s) { const id = s.dataset.save; saved = saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id]; store(); push(); draw(); document.querySelector(`[data-save="${id}"]`)?.focus(); } });
+document.addEventListener('toggle', e => { const id = e.target.dataset?.id; if (id) e.target.open ? opened.add(id) : opened.delete(id); }, true);
+document.addEventListener('click', e => {
+  const t = e.target.closest('a[href^="#"],[data-go],[data-tab],[data-save],[data-step],[data-to],[data-find]'); if (!t) return;
+  const d = t.dataset;
+  if (d.go) { const c = d.go; find = ''; $('region').value = ''; if (c === 'all') for (const id of ['q', 'fund', 'noielts']) $(id).value = ''; pick(c === 'all' ? () => true : inside(c)); if (page === 'home') { tab = 'open'; go('matches'); focusPage(); } }
+  else if (d.tab) { tab = d.tab; draw(); $('tab-' + tab).focus(); }
+  else if (d.save) { const id = d.save; saved = saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id]; store(); push(); draw(); document.querySelector(`[data-save="${id}"]`)?.focus({ preventScroll: true }); }
+  else if (d.step) { toStep(+d.step); $('steps').children[step].focus({ preventScroll: true }); }
+  else if (d.to) $(d.to)?.scrollIntoView({ block: 'start' });
+  else if (d.find) { opened.add(d.find); go('matches'); find = d.find; draw(); focusPage(); }
+  else if (!e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); go(t.hash.slice(1)); focusPage(); }
+});
+// Bookmarks and single programmes can be for another level or course than the student's own
+const fit = (x, p) => x.s.levels.includes(p.level) && (!x.s.fields || x.s.fields.includes(p.field)) ? x : { ...x, status: 'no', checks: [{ state: 'no', text: 'It is not for the level or course area in your details.' }, ...x.checks] };
+addEventListener('popstate', () => { if (!location.hash.startsWith('#login-')) go(location.hash.slice(1), true); });
 
 // Account: only where the site has its server. Bookmarks still work on this device without it.
 const DIRTY = KEY + '-unsent', flag = v => { try { v ? localStorage.setItem(DIRTY, '1') : localStorage.removeItem(DIRTY); } catch {} }, unsent = () => { try { return !!localStorage.getItem(DIRTY); } catch { return false; } };
@@ -113,18 +179,17 @@ const welcome = u => { user = u; const mix = [...new Set([...u.saved, ...saved])
 async function connect() {
   if (window.claude || !location.protocol.startsWith('http')) return;
   const link = /^#login-([\w-]{43})$/.exec(location.hash);
-  if (link) { history.replaceState(null, '', location.pathname); tab = 'saved'; }
+  if (link) { history.replaceState(null, '', location.pathname + '#account'); go('account', true); }
   try {
     if (link) try { const d = await api('POST', 'verify', { token: link[1], saved }); flag(false); welcome(d.user); note(d.user.remind ? 'You are signed in and email reminders are on.' : 'You are signed in. Email reminders are off.'); } catch (e) { note(e.message); }
     if (!user) { const d = await api('GET', 'account'); if (d.user) welcome(d.user); }
     online = true;
   } catch { online = false; }
   draw();
-  if (link) $('account').scrollIntoView({ block: 'center' });
 }
 // The emailed link can open in a tab that is already on this page
 addEventListener('hashchange', () => { if (location.hash.startsWith('#login-')) connect(); });
-$('join').addEventListener('submit', async e => { e.preventDefault(); $('joinGo').disabled = true; note('Sending…');
+$('joinForm').addEventListener('submit', async e => { e.preventDefault(); if (!online) return note('No email was sent, because email sign-in is not switched on here yet.'); $('joinGo').disabled = true; note('Sending…');
   try { await api('POST', 'login', { email: $('email').value, saved }); note('Check your email and open the link. If it is not there, look in spam.'); } catch (x) { note(x.message); }
   $('joinGo').disabled = false; });
 $('mailOn').onchange = async () => { try { user = (await api('PUT', 'account', { remind: $('mailOn').checked })).user; note(user.remind ? 'Email reminders are on.' : 'Email reminders are off.'); } catch (x) { note(x.message); lost(x); } draw(); };
@@ -177,8 +242,7 @@ $('file').addEventListener('change', async e => {
   } catch { say('That file could not be read. Please type your grade below.'); }
   e.target.value = '';
 });
-new IntersectionObserver(([e]) => $('jump').hidden = e.isIntersecting).observe($('results'));
-const start = d => { load(d); draw(); connect(); };
+const start = d => { load(d); toStep(0); go(location.hash.startsWith('#login-') ? 'account' : location.hash.slice(1), true); connect(); };
 window.claude?.hot?.snapshot?.(state);
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start();
 }

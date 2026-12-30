@@ -25,3 +25,7 @@ Gmail is fine for a first test, but it limits how many emails you can send in a 
 Copy `.env.example` to `.env`, fill it in, then run `npm install` and `npm run dev`.
 
 `npm test` checks the matching rules. `npm run test:server` checks accounts and emails, and needs `DATABASE_URL` set to an empty local Postgres database, because it deletes what is there.
+
+## Flags
+
+The country and EU flags in `flags/` come from [flag-icons](https://github.com/lipis/flag-icons) (MIT licence, in the same folder). `africa.svg` is the African Union flag, drawn for this project from its official design.

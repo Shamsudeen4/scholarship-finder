@@ -9,21 +9,21 @@ const KEYS = { ok:'Met', ask:'Confirm', fix:'Missing', no:'Not met' };
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const opts = o => Object.entries(o).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
 const PAGES = ['home', 'profile', 'matches', 'bookmarks', 'account'], STEPS = ['Studies', 'About you', 'Papers', 'Places'];
-// West to east, so the windows run from sunrise to night
-const SCENES = { 'North America':'na', 'Europe':'eu', 'Africa':'af', 'Middle East':'me', 'Asia':'as', 'Oceania':'oc' };
-const scene = s => SCENES[Object.keys(CONTINENTS).find(c => CONTINENTS[c].includes(s.country))] || 'ww';
+const FLAGS = { Germany:'de', Hungary:'hu', Sweden:'se', 'Türkiye':'tr', 'Europe (several countries)':'eu', 'United Kingdom':'gb', 'United States':'us', Canada:'ca', Italy:'it', 'Saudi Arabia':'sa', Qatar:'qa', 'United Arab Emirates':'ae', China:'cn', Singapore:'sg', 'South Korea':'kr', Japan:'jp', Australia:'au', 'New Zealand':'nz', Rwanda:'rw' };
+// Europe and Africa have a union flag. The others have none, so they show the flags of the countries listed.
+const REGIONS = { 'North America':0, 'Europe':'eu', 'Africa':'africa', 'Middle East':0, 'Asia':0, 'Oceania':0 };
+const img = f => `<img class="flag" src="flags/${f}.svg" alt="" width="64" height="48">`, flagOf = s => img(FLAGS[s.country] || 'world');
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 $('field').innerHTML = opts(FIELDS);
 $('nat').innerHTML = NATS.map(n => `<option>${n}</option>`).join('');
 const tick = (id, text, on) => `<label><input type="checkbox" id="${id}" ${on ? 'checked' : ''}>${text}</label>`;
 $('docs').innerHTML = Object.entries(DOCS).map(([k, t]) => tick('d-' + k, t, ['transcript','degree','passport','moi'].includes(k))).join('');
 $('countries').innerHTML = COUNTRIES.map((c, i) => tick('c-' + i, c, true)).join('');
-$('continents').innerHTML = Object.keys(SCENES).map(c => `<button type="button" data-go="${c}">${c}</button>`).join('');
-const pic = (k, box = '3 119 194 146') => `<svg viewBox="${box}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#s-${k}" width="200" height="300"/></svg>`, THUMB = '26 112 154 154';
+$('continents').innerHTML = Object.keys(REGIONS).map(c => `<button type="button" data-go="${c}">${c}</button>`).join('');
 const icon = k => `<svg aria-hidden="true"><use href="#i-${k}"/></svg>`;
-$('dest').innerHTML = Object.entries(SCENES).map(([c, k]) => { const n = PROGRAMMES.filter(s => CONTINENTS[c].includes(s.country)).length;
-  return `<button type="button" data-go="${c}">${pic(k, "2 62 196 226")}<span><b>${c}</b>${n} ${n === 1 ? 'programme' : 'programmes'}</span></button>`; }).join('');
-$('place').innerHTML = '<option value="all">Everywhere</option>' + Object.keys(SCENES).map(c => `<option>${c}</option>`).join('') + '<option value="own">My own choice</option>';
+$('dest').innerHTML = Object.entries(REGIONS).map(([c, k]) => { const n = PROGRAMMES.filter(s => CONTINENTS[c].includes(s.country)).length;
+  return `<button type="button" data-go="${c}"><span class="flags">${k ? img(k) : CONTINENTS[c].map(x => img(FLAGS[x])).join('')}</span><span><b>${c}</b>${n} ${n === 1 ? 'programme' : 'programmes'}</span></button>`; }).join('');
+$('place').innerHTML = '<option value="all">Everywhere</option>' + Object.keys(REGIONS).map(c => `<option>${c}</option>`).join('') + '<option value="own">My own choice</option>';
 $('nat').value = 'Bangladesh';
 if (!window.claude) { $('scan').textContent = 'Optional. Choose a PDF and we fill in your grade for you to check. It is read on your device and never uploaded.'; $('file').accept = '.pdf,.txt'; }
 $('about').textContent = `${PROGRAMMES.length} programmes, last checked ${CHECKED}. Rules and dates change, so confirm on the official page before you apply or pay any fee.`;
@@ -56,7 +56,7 @@ function card({ s, days, status, checks, route }) {
   const sum = [n('no') && `${n('no')} not met`, n('fix') && `${n('fix')} missing`, n('ask') && `${n('ask')} to confirm`, `${ok.length} met`].filter(Boolean).join(', ');
   const canApply = ['ready', 'ask'].includes(status) && !s.later && wait <= 0 && !(days < 0);
   const why = open.find(c => c.state === (status === 'no' ? 'no' : 'fix'));
-  return `<article id="p-${s.id}">${pic(scene(s), THUMB)}<div><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${ROUTES[route]}</p>${why ? `<p class="why ${why.state}">${esc(why.text)}</p>` : ''}${strip(checks)}</div>
+  return `<article id="p-${s.id}">${flagOf(s)}<div><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${ROUTES[route]}</p>${why ? `<p class="why ${why.state}">${esc(why.text)}</p>` : ''}${strip(checks)}</div>
 <div class="when">${days === null ? `<b class="${s.later ? '' : 'live'}">${s.later ? 'Opens later' : 'Open now'}</b>` : `${days > 0 ? `<p class="num ${urge(days)}">${days}</p>` : ''}<span class="${urge(days)}">${left(days)}</span><span>${day(s.deadline)}</span>`}</div>
 <div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button><a class="${canApply ? 'btn' : ''}" href="${esc(s.url)}" target="_blank" rel="noopener">${canApply ? 'Apply on official site' : 'Official page'}</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink({ s, days }))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}</div>
 <details data-id="${s.id}" ${opened.has(s.id) ? 'open' : ''}><summary>Rules: ${sum}</summary><ul>${[...open, ...ok].map(item).join('')}</ul><p class="soft small">${esc([wait > 0 ? `Opens ${day(s.opens)}.` : '', s.later, s.dateNote, ...(s.notes || []), s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' '))}</p></details></article>`;
@@ -71,10 +71,11 @@ function draw() {
 
   // Matches
   const same = f => COUNTRIES.every(c => f(c) === p.countries.includes(c));
-  $('place').value = same(() => true) ? 'all' : Object.keys(SCENES).find(c => same(inside(c))) || 'own';
+  $('place').value = same(() => true) ? 'all' : Object.keys(REGIONS).find(c => same(inside(c))) || 'own';
   $('place').lastElementChild.hidden = $('place').value !== 'own';
   let all = search(PROGRAMMES, p);
   const count = (l, k) => l.filter(x => !x.later && x.status === k).length, live = count(all, 'ready') + count(all, 'ask');
+  $('view').innerHTML = p.countries.map(c => img(FLAGS[c] || 'world')).join('');
   $('liveN').textContent = live; $('liveT').textContent = `${live === 1 ? 'scholarship or course you' : 'scholarships and courses you'} can apply to, or likely can`;
   home(all, live, p);
   const regions = [...new Set(all.map(x => x.s.region))].filter(r => r !== 'Nationwide').sort(), r0 = $('region').value;
@@ -134,7 +135,7 @@ const NEXT = PROGRAMMES.map(s => current(s)).filter(s => s.deadline && !s.later 
 let slide = 0;
 function turn() {
   const s = NEXT[slide], d = s && daysLeft(s.deadline);
-  $('slide').innerHTML = s ? `<div><h2>${esc(s.name)}</h2><p>${esc(where(s))}</p><button type="button" class="btn" data-find="${s.id}">View details</button></div><div class="days">${pic(scene(s))}<p class="${urge(d)}"><b>${d || 'Today'}</b>${d ? left(d) : 'last day'}</p></div>` : '<div><h2>No dated deadlines right now</h2></div>';
+  $('slide').innerHTML = s ? `<div><h2>${esc(s.name)}</h2><p>${esc(where(s))}</p><button type="button" class="btn" data-find="${s.id}">View details</button></div><div class="days">${flagOf(s)}<p class="${urge(d)}"><b>${d || 'Today'}</b>${d ? left(d) : 'last day'}</p></div>` : '<div><h2>No dated deadlines right now</h2></div>';
 }
 $('more').onclick = () => { slide = (slide + 1) % NEXT.length; turn(); };
 $('more').hidden = NEXT.length < 2; turn();
@@ -143,10 +144,10 @@ function home(all, live, p) {
   const open = all.filter(x => !x.later && ['ready', 'ask'].includes(x.status)), top = [...open].sort((a, b) => (a.status === 'ask') - (b.status === 'ask') || !a.s.funded - !b.s.funded).slice(0, 3);
   $('heroB').textContent = touched ? 'Update my details' : 'Enter my details';
   $('mineH').textContent = touched ? `Your matches (${live})` : `Matches for an example student (${live})`;
-  $('mine').innerHTML = top.map(x => `<button type="button" data-find="${x.s.id}"><span class="tag ${x.status}">${NAMES[x.status]}</span><h3>${esc(x.s.name)}</h3><b>${esc(x.s.money)}</b>${strip(x.checks)}<span class="uni">${pic(scene(x.s), THUMB)}<span>${esc(x.s.uni)}<em class="${urge(x.days)}">${due(x)}</em></span></span></button>`).join('') || '<p class="panel">No matches yet. Add more places in My details.</p>';
+  $('mine').innerHTML = top.map(x => `<button type="button" data-find="${x.s.id}"><span class="tag ${x.status}">${NAMES[x.status]}</span><h3>${esc(x.s.name)}</h3><b>${esc(x.s.money)}</b>${strip(x.checks)}<span class="uni">${flagOf(x.s)}<span>${esc(x.s.uni)}<em class="${urge(x.days)}">${due(x)}</em></span></span></button>`).join('') || '<p class="panel">No matches yet. Add more places in My details.</p>';
   const free = all.filter(x => x.noIelts && x.status !== 'no').sort((a, b) => a.later - b.later || (a.status === 'fix') - (b.status === 'fix')).slice(0, 5);
   $('freeT').textContent = free.length ? `${touched ? 'You' : 'This student'} can prove English another way here.` : 'None found for these details. Add an English proficiency letter if your school was taught in English.';
-  $('free').innerHTML = free.map(x => `<li><button type="button" data-find="${x.s.id}">${pic(scene(x.s), THUMB)}<span><b>${esc(x.s.name)}</b><small>${esc(x.s.uni)}</small></span><i>${icon('go')}</i></button></li>`).join('');
+  $('free').innerHTML = free.map(x => `<li><button type="button" data-find="${x.s.id}">${flagOf(x.s)}<span><b>${esc(x.s.name)}</b><small>${esc(x.s.uni)}</small></span><i>${icon('go')}</i></button></li>`).join('');
   $('chipT').textContent = `${$('level').selectedOptions[0].text}, ${FIELDS[p.field]}`;
 }
 
@@ -164,7 +165,6 @@ function toStep(n) {
   sets.forEach((f, i) => f.hidden = i !== step);
   $('steps').innerHTML = STEPS.map((t, i) => `<button type="button" data-step="${i}" class="${i < step ? 'done' : ''}" ${i === step ? 'aria-current="step"' : ''}>${t}</button>`).join('');
   $('back').hidden = !step; $('fwd').textContent = step === 3 ? 'See my matches' : 'Next';
-  $('view').innerHTML = `<use href="#s-${['eu', 'af', 'as', 'me'][step]}" width="200" height="300"/>`;
 }
 const inside = c => x => CONTINENTS[c].includes(x) || x === 'Worldwide';
 const pick = f => { COUNTRIES.forEach((c, i) => $('c-' + i).checked = f(c)); store(); draw(); };

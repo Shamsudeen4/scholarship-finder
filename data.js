@@ -345,5 +345,14 @@ const PROGRAMMES = [
  { id:'iccr', name:'ICCR scholarships', uni:'Public universities across India', country:'India', region:'Nationwide', levels:['bachelor','master','phd'],
    later:'The portal usually opens in late February. In 2026 it closed on 15 April.', funded:true, money:'Tuition, flights and a monthly payment', rules:{nat:except('India')}, docs:['transcript','degree'], ask:['Official pages give different age limits: 30 on one, and 40 (50 for a PhD) on another.','You need health insurance. You can choose up to five universities.','Check the grade and English rules.'], url:'https://a2ascholarships.iccr.gov.in/', official:true },
 ];
+// Written by updater/update.js every week. UPDATES replaces all the date fields of the entry with that id. ADDED holds new entries.
+{
+const UPDATES = {
+};
+const ADDED = [
+];
+PROGRAMMES.push(...ADDED);
+for (const s of PROGRAMMES) if (UPDATES[s.id]) { for (const k of ['deadline','next','opens','later','dateNote']) delete s[k]; Object.assign(s, UPDATES[s.id]); }
+}
 const CONTINENTS = { 'Europe':['Germany','Italy','Hungary','Sweden','Türkiye','United Kingdom','France','Switzerland','Netherlands','Belgium','Ireland','Denmark','Finland','Europe (several countries)'], 'North America':['United States','Canada','Mexico'], 'South America':['Brazil','Chile','Argentina'], 'Middle East':['Saudi Arabia','United Arab Emirates','Qatar','Türkiye'], 'Asia':['China','Japan','South Korea','Singapore','Hong Kong','Taiwan','India','Indonesia','Malaysia','Thailand'], 'Africa':['Rwanda','South Africa','Cameroon','Egypt','Mauritius','Ghana','Uganda','Africa (several countries)'], 'Oceania':['Australia','New Zealand'] };
 if (typeof module !== 'undefined') module.exports = { PROGRAMMES, CONTINENTS, WORLD };

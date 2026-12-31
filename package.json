@@ -5,7 +5,7 @@
     "node": "22.x"
   },
   "scripts": {
-    "test": "node test.js && node tests/list.js",
+    "test": "node test.js && node tests/list.js && node tests/updater.js",
     "test:server": "node tests/server.js",
     "dev": "node tests/dev.js"
   },
@@ -14,6 +14,7 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "smtp-server": "^3.23.5"
   }
 }

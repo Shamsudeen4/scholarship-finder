@@ -1,0 +1,45 @@
+name: Weekly scholarship update
+on:
+  schedule:
+    - cron: '23 3 * * 4' # Thursdays, 4:23 AM in Lagos
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the changes to the website
+        type: boolean
+        default: true
+      max_usd:
+        description: Most to spend on this run, in dollars (empty = the usual limit)
+        type: string
+        default: ''
+permissions:
+  contents: write
+concurrency: update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Check and update the list
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          UPDATER_MODEL: ${{ vars.UPDATER_MODEL }}
+          UPDATER_MAX_USD: ${{ inputs.max_usd || vars.UPDATER_MAX_USD }}
+        run: node updater/update.js
+      - name: Test the new list
+        run: npm test
+      - name: Publish
+        if: github.event_name == 'schedule' || inputs.publish
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data.js updater/checked.json
+          git diff --cached --quiet && exit 0
+          git commit -m 'Weekly scholarship update'
+          git pull --rebase origin main
+          git push origin HEAD:main

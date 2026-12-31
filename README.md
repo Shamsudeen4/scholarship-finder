@@ -21,6 +21,22 @@ ECTS figures are estimates: 60 ECTS for each full-time year, shared out by the s
 
 The list is updated every week by following [UPDATING.md](UPDATING.md). `node tests/list.js --todo` prints what is due for a check.
 
+### Automatic updater
+
+`.github/workflows/update.yml` runs `updater/update.js` on GitHub every Thursday. It asks Claude, with web search, to check the dates and find new scholarships, then rewrites `UPDATES` and `ADDED` in `data.js` and publishes. The report is on the run's page under **Actions**.
+
+The AI only suggests. A date is published only when the quoted words are really on the official website, they give that day and year, and a second separate check agrees (`updater/rules.js`). Everything else goes in the report.
+
+Set up, on GitHub under **Settings > Secrets and variables > Actions**:
+
+| Name | Kind | Meaning |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | Secret | A key from the [Claude Console](https://platform.claude.com/). Needed |
+| `UPDATER_MODEL` | Variable | `claude-opus-5-6` if empty. `claude-sonnet-5-6` and `claude-haiku-5-5` cost less |
+| `UPDATER_MAX_USD` | Variable | Stops a run when this much is spent. 5 if empty |
+
+To try it without changing the website, open **Actions > Weekly scholarship update > Run workflow** and untick **Publish**.
+
 ## Email reminders
 
 Students join with their email under **My bookmarks**. A sign-in link that works once, for 30 minutes, proves the email. They then choose a password (stored only as a salted scrypt hash) and can sign in anywhere with it. The same link resets a forgotten password. Every day at 07:00 UTC, `api/reminders.js` emails anyone with a bookmark closing in 1 week, 3 days or today. If a day is missed, the next run catches up. Each reminder is sent once.

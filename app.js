@@ -8,9 +8,9 @@ const KEYS = { ok:'Met', ask:'Confirm', fix:'Missing', no:'Not met' };
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const opts = o => Object.entries(o).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
 const PAGES = ['home', 'profile', 'matches', 'bookmarks', 'account'], STEPS = ['Places', 'Studies', 'About you', 'Papers'];
-const FLAGS = { Germany:'de', Hungary:'hu', Sweden:'se', 'Türkiye':'tr', 'Europe (several countries)':'eu', 'United Kingdom':'gb', 'United States':'us', Canada:'ca', Italy:'it', 'Saudi Arabia':'sa', Qatar:'qa', 'United Arab Emirates':'ae', China:'cn', Singapore:'sg', 'South Korea':'kr', Japan:'jp', Australia:'au', 'New Zealand':'nz', Rwanda:'rw', 'South Africa':'za', Cameroon:'cm', Egypt:'eg', Mauritius:'mu', Ghana:'gh', Uganda:'ug', 'Africa (several countries)':'africa' };
+const FLAGS = { Mexico:'mx', Brazil:'br', Chile:'cl', Argentina:'ar', France:'fr', Switzerland:'ch', Netherlands:'nl', Belgium:'be', Ireland:'ie', Denmark:'dk', Finland:'fi', 'Hong Kong':'hk', Taiwan:'tw', India:'in', Indonesia:'id', Malaysia:'my', Thailand:'th', Germany:'de', Hungary:'hu', Sweden:'se', 'Türkiye':'tr', 'Europe (several countries)':'eu', 'United Kingdom':'gb', 'United States':'us', Canada:'ca', Italy:'it', 'Saudi Arabia':'sa', Qatar:'qa', 'United Arab Emirates':'ae', China:'cn', Singapore:'sg', 'South Korea':'kr', Japan:'jp', Australia:'au', 'New Zealand':'nz', Rwanda:'rw', 'South Africa':'za', Cameroon:'cm', Egypt:'eg', Mauritius:'mu', Ghana:'gh', Uganda:'ug', 'Africa (several countries)':'africa' };
 // Europe and Africa have a union flag. The others have none, so they show the flags of the countries listed.
-const REGIONS = { 'North America':0, 'Europe':'eu', 'Africa':'africa', 'Middle East':0, 'Asia':0, 'Oceania':0 };
+const REGIONS = { 'North America':0, 'South America':0, 'Europe':'eu', 'Africa':'africa', 'Middle East':0, 'Asia':0, 'Oceania':0 };
 const img = f => `<img class="flag" src="flags/${f}.svg" alt="" width="64" height="48">`, flagOf = s => img(FLAGS[s.country] || 'world');
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 $('field').innerHTML = opts(FIELDS);
@@ -22,7 +22,7 @@ const TESTS = { ielts:'IELTS', toefl:'TOEFL iBT', gre:'GRE' };
 $('tests').innerHTML = Object.entries(TESTS).map(([k, n]) => tick('t-' + k, n)).join('');
 const icon = k => `<svg aria-hidden="true"><use href="#i-${k}"/></svg>`;
 $('dest').innerHTML = Object.entries(REGIONS).map(([c, k]) => { const n = PROGRAMMES.filter(s => CONTINENTS[c].includes(s.country)).length;
-  return `<button type="button" data-go="${c}"><span class="flags">${k ? img(k) : CONTINENTS[c].map(x => img(FLAGS[x])).join('')}</span><span><b>${c}</b>${n} ${n === 1 ? 'programme' : 'programmes'}</span></button>`; }).join('');
+  return `<button type="button" data-go="${c}"><span class="flags">${k ? img(k) : CONTINENTS[c].slice(0, 4).map(x => img(FLAGS[x])).join('')}</span><span><b>${c}</b>${n} ${n === 1 ? 'programme' : 'programmes'}</span></button>`; }).join('');
 $('place').innerHTML = '<option value="all">Everywhere</option>' + Object.keys(REGIONS).map(c => `<option>${c}</option>`).join('') + '<option value="own">My own choice</option>';
 $('nat').value = $('studied').value = 'Bangladesh';
 $('about').textContent = `${PROGRAMMES.length} programmes, last checked ${CHECKED}. Rules and dates change, so confirm on the official page before you apply or pay any fee.`;
@@ -182,8 +182,8 @@ function where2go() {
   $('none').hidden = !picked.length;
   const now = openPlace + '|' + picked.join(); if (now === placesNow) return; placesNow = now;
   const had = document.activeElement?.closest?.('#places') && document.activeElement.dataset.key;
-  $('places').innerHTML = Object.entries(REGIONS).map(([r, k]) => { const l = CONTINENTS[r], n = l.filter(c => picked.includes(c)).length, on = r === openPlace;
-    return `<div><button type="button" data-place="${r}" data-key="${r}" aria-expanded="${on}">${img(k || FLAGS[l[0]])}<b>${r}</b><span>${n ? `${n} of ${l.length} picked` : `${l.length} ${l.length === 1 ? 'country' : 'countries'}`}</span>${icon('next')}</button>${on ? `<div class="in"><label><input type="checkbox" data-all="${r}" data-key="all" ${n === l.length ? 'checked' : ''}><b>All of ${r}</b></label>${l.map(c => `<label><input type="checkbox" data-c="${esc(c)}" data-key="${esc(c)}" ${picked.includes(c) ? 'checked' : ''}>${img(FLAGS[c])}<span>${esc(plain(c))}<small>${amount(c)} ${amount(c) === 1 ? 'programme' : 'programmes'}</small></span></label>`).join('')}</div>` : ''}</div>`; }).join('');
+  $('places').innerHTML = Object.entries(REGIONS).map(([r, k]) => { const l = [...CONTINENTS[r]].sort((a, b) => /several/.test(a) - /several/.test(b) || a.localeCompare(b)), n = l.filter(c => picked.includes(c)).length, on = r === openPlace;
+    return `<div><button type="button" data-place="${r}" data-key="${r}" aria-expanded="${on}">${img(k || FLAGS[CONTINENTS[r][0]])}<b>${r}</b><span>${n ? `${n} of ${l.length} picked` : `${l.length} ${l.length === 1 ? 'country' : 'countries'}`}</span>${icon('next')}</button>${on ? `<div class="in"><label><input type="checkbox" data-all="${r}" data-key="all" ${n === l.length ? 'checked' : ''}><b>All of ${r}</b></label>${l.map(c => `<label><input type="checkbox" data-c="${esc(c)}" data-key="${esc(c)}" ${picked.includes(c) ? 'checked' : ''}>${img(FLAGS[c])}<span>${esc(plain(c))}<small>${amount(c)} ${amount(c) === 1 ? 'programme' : 'programmes'}</small></span></label>`).join('')}</div>` : ''}</div>`; }).join('');
   if (had) [...$('places').querySelectorAll('[data-key]')].find(e => e.dataset.key === had)?.focus({ preventScroll: true });
 }
 $('places').addEventListener('change', e => { e.stopPropagation(); const d = e.target.dataset, on = e.target.checked, l = d.all ? CONTINENTS[d.all] : [d.c];

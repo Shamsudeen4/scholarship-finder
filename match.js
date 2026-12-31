@@ -27,9 +27,9 @@ function checkEnglish(e, p) {
   return ['fix', `You need ${need}.` + (e.moi === false && p.taught ? ' An English proficiency letter is not accepted.' : ''), 'test'];
 }
 
-const AREA = { maths:'maths and statistics', computing:'computer science', natural:'natural sciences', health:'health or nutrition', mechanics:'mechanics, heat and fluids', economics:'economics' };
-const PARTS = { natural: ['physics', 'chemistry', 'biology'] };
-const TOPIC = { algebra:'linear algebra', calculus:'calculus', statistics:'statistics and probability', discrete:'discrete maths', programming:'programming', algorithms:'algorithms and data structures', theory:'theory of computing', architecture:'computer architecture', networks:'computer networks', software:'software engineering', maths:'maths' };
+const AREA = { maths:'maths and statistics', computing:'computer science', natural:'natural sciences', health:'health or nutrition', mechanics:'mechanics, heat and fluids', economics:'economics', data:'maths, statistics and computer science', physics:'physics', electrical:'electronics or information technology' };
+const PARTS = { natural: ['physics', 'chemistry', 'biology'], data: ['maths', 'computing'] };
+const TOPIC = { algebra:'linear algebra', calculus:'calculus', statistics:'statistics and probability', discrete:'discrete maths', programming:'programming', algorithms:'algorithms and data structures', theory:'theory of computing', architecture:'computer architecture', networks:'computer networks', software:'software engineering', databases:'databases', maths:'maths' };
 const and = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0];
 // Credits in one subject, from the student's transcript. Our count is an estimate, so a small gap only asks to confirm.
 function checkCredits(x, p) {
@@ -39,7 +39,7 @@ function checkCredits(x, p) {
   // Some universities accept a share of the degree when it has no ECTS. Less than that is for them to decide.
   if (x.share && e.local && e.years >= 4 && close) return [part >= x.share ? 'ok' : 'ask', `By our estimate, about ${Math.round(part * 100)}% of your degree is ${AREA[x.of]}. About two thirds is enough for a four-year degree without ECTS.` + (part >= x.share ? '' : ' With less, ask the department.')];
   const text = `By our estimate, you have about ${Math.round(have)} ECTS in ${AREA[x.of]}. They want ${x.min}.`;
-  return have >= x.min ? ['ok', text] : x.soft ? ['ask', text + ' Some degrees are excused, so see the note below.'] : close ? ['ask', text + ' It is close, so ask the department.'] : e.sure ? ['no', text] : ['ask', text + ' We may have missed some courses, so check your list.'];
+  return have >= x.min ? ['ok', text] : x.soft ? ['ask', text + ' ' + (x.soft === true ? 'Some degrees are excused, so see the note below.' : x.soft)] : close ? ['ask', text + ' It is close, so ask the department.'] : e.sure ? ['no', text] : ['ask', text + ' We may have missed some courses, so check your list.'];
 }
 function checkCourses(r, p) {
   const names = l => and(l.map(k => TOPIC[k])), verb = r.advised ? 'They recommend' : 'They want';

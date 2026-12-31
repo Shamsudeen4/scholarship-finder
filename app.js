@@ -28,14 +28,14 @@ $('nat').value = $('studied').value = 'Bangladesh';
 $('about').textContent = `${PROGRAMMES.length} programmes, last checked ${CHECKED}. Rules and dates change, so confirm on the official page before you apply or pay any fee.`;
 
 const inputs = [...$('form').querySelectorAll('input:not([type=file]),select')], sets = [...$('form').querySelectorAll('fieldset')];
-let saved = [], tab = 'open', touched = false, page = 'home', step = 0, find = '', picked = [], courses = [];
-const state = () => ({ v: Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value])), saved, touched, picked, courses });
+let saved = [], tab = 'open', touched = false, page = 'home', step = 0, find = '', picked = [], courses = [], plans = {}, allSteps = false;
+const state = () => ({ v: Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value])), saved, touched, picked, courses, plans });
 const load = d => { if (!d?.v) return; const v = d.v;
   // Details saved by the first version of this form
   if (!d.picked) { d.picked = COUNTRIES.filter((c, i) => v['c-' + i]); if (COUNTRIES.every((c, i) => v['c-' + i] !== false)) d.picked = [];
     v['t-ielts'] = !!v.ielts; v['t-toefl'] = !!v.toefl; v['t-gre'] = !!v.gre; if (v.studied === 'other' && WORLD.includes(v.nat) && ![...NATIVE, ...EUROPE].includes(v.nat)) v.studied = v.nat; }
   for (const e of inputs) if (e.id in v) { e.type === 'checkbox' ? e.checked = v[e.id] : e.value = v[e.id]; if (e.matches('select') && e.selectedIndex < 0) e.value = ''; }
-  saved = d.saved || []; touched = d.touched; picked = (d.picked || []).filter(c => COUNTRIES.includes(c)); courses = d.courses || []; };
+  saved = d.saved || []; touched = d.touched; picked = (d.picked || []).filter(c => COUNTRIES.includes(c)); courses = d.courses || []; plans = d.plans || {}; };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(state())); } catch {} };
 try { load(JSON.parse(localStorage.getItem(KEY))); } catch {}
 
@@ -55,7 +55,19 @@ let opened = new Set();
 const urge = d => d === null ? '' : d < 0 ? 'gone' : d < 7 ? 'hot' : '';
 // One block per rule: met, to confirm, missing, not met
 const strip = checks => `<span class="strip" aria-hidden="true">${['ok', 'ask', 'fix', 'no'].flatMap(k => checks.filter(c => c.state === k).map(() => `<i class="${k === 'ok' ? 'ready' : k}"></i>`)).join('')}</span>`;
-function card({ s, days, status, checks, route }) {
+// The plan starts on the day of the bookmark, so its dates do not move every day
+const TODAY = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; };
+const planned = () => { let n = 0; for (const id of saved) if (!plans[id]) { plans[id] = { from: TODAY(), done: [] }; n++; } if (n) store(); };
+const byText = t => t.done ? '' : t.late ? '<span class="by hot">Do it now</span>' : t.by ? `<span class="by ${urge(daysLeft(t.by))}">${t.by === TODAY() ? 'Today' : 'By ' + day(t.by).slice(0, daysLeft(t.by) < 300 ? -5 : undefined)}</span>` : '';
+const stepHtml = (t, id, place) => { const key = `${place}-${t.key}-${t.own ? id : ''}`, names = place === 'todo' ? t.names.map(s => t.names.length > 1 ? s.name : `${s.name}, ${s.uni}`) : [], test = t.key === 'test';
+  return `<li class="${t.done ? 'done' : ''}">${test ? `<i class="dot" aria-hidden="true"></i>` : `<input type="checkbox" id="${key}" data-step-key="${t.key}" data-of="${t.own ? id : ''}" ${t.done ? 'checked' : ''}>`}<div><${test ? 'b' : `label for="${key}"`}>${esc(t.title)}</${test ? 'b' : 'label'}>${names.length ? `<small>For ${esc(names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and '))}</small>` : ''}${t.done ? '' : `${t.hint ? `<small>${esc(t.hint)}</small>` : ''}${test ? '<a href="#profile" data-scores="1">Add my score</a>' : ''}${t.list ? place === 'todo' ? `<a href="#p-${id}" data-plan-of="${id}">See what to check</a>` : `<ul>${t.list.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}`}</div>${byText(t)}</li>`; };
+function planHtml(x, plan) {
+  const id = x.s.id; if (!touched || !plan) return '';
+  return `<details class="plan" data-id="plan-${id}" ${opened.has('plan-' + id) ? 'open' : ''}><summary>${plan.sent ? 'Application sent' : `Application plan: ${plan.ready} of ${plan.total} done`}</summary><i class="meter" aria-hidden="true"><u style="width:${plan.sent ? 100 : plan.ready / plan.total * 100}%"></u></i>
+${plan.sent ? `<p class="soft small">Well done. Watch your email for their answer.${user?.remind ? ' Remove the bookmark if you want no more deadline emails about it.' : ''}</p>` : plan.short ? '<p class="warn small">Time is short for a test. Ask if you can send your score later.</p>' : ''}<ul class="steplist">${plan.steps.map(t => stepHtml(t, id, 'card')).join('')}</ul>${x.s.deadline ? '<p class="soft small">The dates are our suggestion. Only the deadline is fixed.</p>' : '<p class="soft small">There is no closing date yet, so start with the first step.</p>'}</details>`;
+}
+function card(x, plan) {
+  const { s, days, status, checks, route } = x;
   const open = checks.filter(c => c.state !== 'ok').sort((a, b) => 'no fix ask'.indexOf(a.state) - 'no fix ask'.indexOf(b.state)), ok = checks.filter(c => c.state === 'ok');
   const wait = s.opens ? daysLeft(s.opens) : 0, on = saved.includes(s.id), n = k => open.filter(c => c.state === k).length;
   const sum = [n('no') && `${n('no')} not met`, n('fix') && `${n('fix')} missing`, n('ask') && `${n('ask')} to confirm`, `${ok.length} met`].filter(Boolean).join(', ');
@@ -64,7 +76,7 @@ function card({ s, days, status, checks, route }) {
   return `<article id="p-${s.id}">${flagOf(s)}<div><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${ROUTES[route]}</p>${why ? `<p class="why ${why.state}">${esc(why.text)}</p>` : ''}${strip(checks)}</div>
 <div class="when">${days === null ? `<b class="${s.later ? '' : 'live'}">${s.later ? 'Opens later' : 'Open now'}</b>` : `${days > 0 ? `<p class="num ${urge(days)}">${days}</p>` : ''}<span class="${urge(days)}">${left(days)}</span><span>${day(s.deadline)}</span>`}</div>
 <div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button><a class="${canApply ? 'btn' : ''}" href="${esc(s.url)}" target="_blank" rel="noopener">${canApply ? 'Apply on official site' : 'Official page'}</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink({ s, days }))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}</div>
-<details data-id="${s.id}" ${opened.has(s.id) ? 'open' : ''}><summary>Rules: ${sum}</summary><ul>${[...open, ...ok].map(item).join('')}</ul><p class="soft small">${esc([wait > 0 ? `Opens ${day(s.opens)}.` : '', s.later, s.dateNote, ...(s.notes || []), s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' '))}</p></details></article>`;
+${page === 'bookmarks' ? planHtml(x, plan) : ''}<details data-id="${s.id}" ${opened.has(s.id) ? 'open' : ''}><summary>Rules: ${sum}</summary><ul>${[...open, ...ok].map(item).join('')}</ul><p class="soft small">${esc([wait > 0 ? `Opens ${day(s.opens)}.` : '', s.later, s.dateNote, ...(s.notes || []), s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' '))}</p></details></article>`;
 }
 
 function draw() {
@@ -99,7 +111,7 @@ function draw() {
   if (q && !find && !T[tab][1]) tab = Object.keys(T).find(k => T[k][1]) || tab;
   $('tabs').innerHTML = Object.entries(T).map(([k, [t, c]]) => `<button type="button" id="tab-${k}" data-tab="${k}" aria-pressed="${k === tab}">${t} <span>${c}</span></button>`).join('');
   const show = tab === 'later' ? later : all.filter(x => tab === 'open' ? ['ready', 'ask'].includes(x.status) : x.status === tab);
-  $('list').innerHTML = page !== 'matches' ? '' : show.map(card).join('') || `<div class="empty"><p>${q ? `Nothing found for “${esc($('q').value.trim())}” with your level, course and places.` : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more places, or look under “Something missing”.'}</p>${q && $('place').value === 'all' ? '<button type="button" class="btn" data-go="clear">Clear the search</button>' : '<button type="button" class="btn" data-go="all">Search everywhere</button>'}</div>`;
+  $('list').innerHTML = page !== 'matches' ? '' : show.map(x => card(x)).join('') || `<div class="empty"><p>${q ? `Nothing found for “${esc($('q').value.trim())}” with your level, course and places.` : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more places, or look under “Something missing”.'}</p>${q && $('place').value === 'all' ? '<button type="button" class="btn" data-go="clear">Clear the search</button>' : '<button type="button" class="btn" data-go="all">Search everywhere</button>'}</div>`;
   $('foot').textContent = `${PROGRAMMES.length} programmes in the database, last checked ${CHECKED}.`;
 
   // One programme opened from the home page
@@ -107,7 +119,8 @@ function draw() {
   if (find) { const x = fit(bookmarks(PROGRAMMES, [find], p)[0], p); $('head').textContent = 'Closing soon'; $('sub').textContent = touched ? 'Checked against your details.' : 'Checked against an example student. Enter your details to see where you stand.'; $('list').innerHTML = card(x); }
 
   // Bookmarks
-  const marks = bookmarks(PROGRAMMES, saved, p).map(x => fit(x, p)), dated = marks.filter(x => x.days !== null && x.days >= 0), soon = dated.filter(x => x.days < 7);
+  const marks = bookmarks(PROGRAMMES, saved, p).map(x => fit(x, p)), plan = new Map(marks.map(x => [x, touched ? makePlan(x, p, plans[x.s.id], TODAY()) : null])), sent = x => !!plan.get(x)?.sent,
+    dated = marks.filter(x => x.days !== null && x.days >= 0 && !sent(x)), soon = dated.filter(x => x.days < 7);
   $('navCount').hidden = !marks.length; $('navCount').textContent = marks.length;
   $('bHead').textContent = marks.length ? `${marks.length} ${marks.length === 1 ? 'bookmark' : 'bookmarks'}` : 'My bookmarks';
   $('bSub').textContent = dated.length ? `Next deadline: ${dated[0].s.name}, ${dated[0].days === 0 ? 'today' : dated[0].days === 1 ? 'tomorrow' : `in ${dated[0].days} days`}.` : 'Keep the scholarships you like here, nearest deadline first.';
@@ -116,7 +129,11 @@ function draw() {
   $('remind').hidden = !dated.length;
   $('remindText').textContent = `Get reminded 1 week before, 3 days before and on the last day for ${dated.length === 1 ? 'your bookmark' : `all ${dated.length} bookmarks`} with a date.`;
   $('mailMe').textContent = !user ? 'Email me reminders' : user.remind ? 'Email reminders are on' : 'Turn on email reminders';
-  $('marks').innerHTML = page !== 'bookmarks' ? '' : marks.map(card).join('') || '<div class="empty"><p>No bookmarks yet. Tap “Bookmark” on any scholarship and it shows here with the days left.</p><a class="btn" href="#matches">Find scholarships</a></div>';
+  $('marks').innerHTML = page !== 'bookmarks' ? '' : marks.map(x => card(x, plan.get(x))).join('') || '<div class="empty"><p>No bookmarks yet. Tap “Bookmark” on any scholarship and it shows here with the days left.</p><a class="btn" href="#matches">Find scholarships</a></div>';
+  const steps = nextSteps(marks.map(x => ({ x, plan: plan.get(x) }))), some = steps.slice(0, allSteps ? 99 : 5), away = marks.filter(sent).length;
+  $('todo').hidden = !marks.length || (touched && !steps.length && !away);
+  $('todoT').innerHTML = !touched ? 'Add your details and we make a step-by-step plan for each bookmark. <a href="#profile">Add my details</a>' : steps.length ? `${steps.length} ${steps.length === 1 ? 'step' : 'steps'} left. A paper you tick here counts for every scholarship.` : 'Nothing left to do. Every application you can send is sent.';
+  $('todoL').innerHTML = some.map(t => stepHtml(t, t.id, 'todo')).join(''); $('todoAll').hidden = steps.length < 6; $('todoAll').textContent = allSteps ? 'Show fewer steps' : `Show all ${steps.length} steps`;
   timeline(dated);
 
   // Account
@@ -219,17 +236,27 @@ for (const id of ['region', 'fund', 'noielts']) $(id).addEventListener('input', 
 $('q').addEventListener('input', () => { if (page !== 'matches') go('matches'); find = ''; draw(); });
 document.addEventListener('toggle', e => { const id = e.target.dataset?.id; if (id) e.target.open ? opened.add(id) : opened.delete(id); }, true);
 document.addEventListener('click', e => {
-  const t = e.target.closest('a[href^="#"],[data-go],[data-tab],[data-save],[data-step],[data-to],[data-find],[data-place]'); if (!t) return;
+  const t = e.target.closest('a[href^="#"],[data-go],[data-tab],[data-save],[data-step],[data-to],[data-find],[data-place],[data-plan-of],[data-scores]'); if (!t) return;
   const d = t.dataset;
-  if (d.go) { const c = d.go; find = ''; $('region').value = ''; if (c === 'clear') { $('q').value = ''; tab = 'open'; } if (c === 'all' || c === 'clear') for (const id of ['fund', 'noielts']) $(id).value = ''; else $('q').value = ''; pick(c === 'all' || c === 'clear' ? [] : CONTINENTS[c]); if (page === 'home') { tab = 'open'; go('matches'); focusPage(); } }
+  if (d.planOf) { e.preventDefault(); opened.add('plan-' + d.planOf); draw(); const c = $('p-' + d.planOf); c.scrollIntoView({ block: 'start' }); c.querySelector('.plan summary').focus({ preventScroll: true }); }
+  else if (d.scores) { e.preventDefault(); toStep(3); go('profile'); $('t-ielts').focus(); $('t-ielts').scrollIntoView({ block: 'center' }); }
+  else if (d.go) { const c = d.go; find = ''; $('region').value = ''; if (c === 'clear') { $('q').value = ''; tab = 'open'; } if (c === 'all' || c === 'clear') for (const id of ['fund', 'noielts']) $(id).value = ''; else $('q').value = ''; pick(c === 'all' || c === 'clear' ? [] : CONTINENTS[c]); if (page === 'home') { tab = 'open'; go('matches'); focusPage(); } }
   else if (d.place) { openPlace = openPlace === d.place ? '' : d.place; where2go(); }
   else if (d.tab) { tab = d.tab; draw(); $('tab-' + tab).focus(); }
-  else if (d.save) { const id = d.save; saved = saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id]; store(); push(); draw(); document.querySelector(`[data-save="${id}"]`)?.focus({ preventScroll: true }); }
+  else if (d.save) { const id = d.save; saved = saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id]; planned(); store(); push(); draw(); document.querySelector(`[data-save="${id}"]`)?.focus({ preventScroll: true }); }
   else if (d.step) { toStep(+d.step); $('steps').children[step].focus({ preventScroll: true }); }
   else if (d.to) $(d.to)?.scrollIntoView({ block: 'start' });
   else if (d.find) { opened.add(d.find); go('matches'); find = d.find; draw(); focusPage(); }
   else if (!e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); go(t.hash.slice(1)); focusPage(); }
 });
+// Ticking a step: papers belong to the student, so they change in My details too
+$('bookmarks').addEventListener('change', e => { const { stepKey: k, of } = e.target.dataset, on = e.target.checked; if (!k) return;
+  const list = e.target.closest('ul'), at = [...list.querySelectorAll('[data-step-key]')].indexOf(e.target), id = e.target.id;
+  if (of) { const o = plans[of] ||= { from: TODAY(), done: [] }; o.done = on ? [...new Set([...o.done, k])] : o.done.filter(x => x !== k); }
+  else $(k === 'gre' ? 't-gre' : 'd-' + k).checked = on;
+  store(); draw();
+  const left = $('todoL').querySelectorAll('[data-step-key]'); ($(id) || left[Math.min(at, left.length - 1)] || $('todoH')).focus({ preventScroll: true }); });
+$('todoAll').onclick = () => { allSteps = !allSteps; draw(); };
 // Bookmarks and single programmes can be for another level or course than the student's own
 const fit = (x, p) => x.s.levels.includes(p.level) && (!x.s.fields || x.s.fields.includes(p.field)) ? x : { ...x, status: 'no', checks: [{ state: 'no', text: 'It is not for the level or course area in your details.' }, ...x.checks] };
 addEventListener('popstate', () => { if (!location.hash.startsWith('#login-')) go(location.hash.slice(1), true); });
@@ -248,7 +275,7 @@ let queue = Promise.resolve();
 const save = () => { clearTimeout(timer); timer = null; const sent = saved.join(); return queue = queue.then(() => api('PUT', 'account', { saved })).then(() => { if (saved.join() === sent) flag(false); }, lost); };
 const push = () => { if (!user) return; flag(true); clearTimeout(timer); timer = setTimeout(save, 400); };
 addEventListener('pagehide', () => { if (timer) save(); });
-const welcome = u => { user = u; const mix = [...new Set([...u.saved, ...saved])]; if (unsent()) { saved = mix; push(); } else saved = u.saved; store(); };
+const welcome = u => { user = u; const mix = [...new Set([...u.saved, ...saved])]; if (unsent()) { saved = mix; push(); } else saved = u.saved; planned(); store(); };
 async function connect() {
   if (window.claude || !location.protocol.startsWith('http')) return;
   const link = /^#login-([\w-]{43})$/.exec(location.hash);
@@ -275,7 +302,7 @@ $('wipe').onclick = async () => { if (!sure) { sure = true; $('wipe').textConten
 // Reminders: a calendar file, so the phone's own calendar rings even when this site is closed
 let downloads = null; window.claude?.use?.('downloads').then(d => downloads = d, () => {});
 $('ics').onclick = async () => {
-  const data = calendar(bookmarks(PROGRAMMES, saved, profile())), filename = 'scholarship-deadlines.ics', say = t => $('icsMsg').textContent = t;
+  const data = calendar(bookmarks(PROGRAMMES, saved.filter(id => !plans[id]?.done.includes('send')), profile())), filename = 'scholarship-deadlines.ics', say = t => $('icsMsg').textContent = t;
   try {
     if (downloads) await downloads.save({ filename, data });
     else if (window.claude) return say('The file could not be saved here. Use the Google Calendar links below.');
@@ -299,7 +326,7 @@ $('file').addEventListener('change', async e => {
   } catch (x) { say(x?.name === 'PasswordException' ? 'This PDF is locked with a password. Save a copy without one, or upload photos of the pages.' : x?.message === 'type' ? 'This photo type cannot be opened here. Save it as JPG or PNG and try again.' : 'That file could not be read. Check your internet, try again, or type your courses.'); }
   $('file').disabled = false; e.target.value = '';
 });
-const start = d => { load(d); listCourses(); toStep(0); go(location.hash.startsWith('#login-') ? 'account' : location.hash.slice(1), true); connect(); };
+const start = d => { load(d); planned(); listCourses(); toStep(0); go(location.hash.startsWith('#login-') ? 'account' : location.hash.slice(1), true); connect(); };
 window.claude?.hot?.snapshot?.(state);
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start();
 }

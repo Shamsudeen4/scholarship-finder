@@ -49,6 +49,15 @@ a.ok(R('ufl-ai',{ects:{areas:{},topics:{programming:6}}}).checks.some(c=>c.state
 a.equal(cr('goettingen-ds',ec({maths:30,computing:35})),'ok');a.equal(cr('goettingen-ds',ec({maths:10,computing:5})),'no');a.equal(cr('dortmund-ds',ec({maths:20,computing:90})),'ok,ask,ok');
 a.equal(st('dtu',{nat:'France'}),'no');a.notEqual(st('dtu',{}),'no');a.equal(st('vliruos',{nat:'Nigeria'}),'no');a.equal(st('gcub',{nat:'Brazil'}),'no');
 for(const s of L){a.ok(s.url.startsWith('https://')||s.url.startsWith('http://'),s.id);a.ok(s.later||'deadline' in s,s.id+' date');for(const x of s.rules.credits||[])a.ok(m.AREA?m.AREA[x.of]:1,s.id);for(const f of s.fields||[])a.ok(['computing','engineering','environment','business','social','humanities','health','science','education','law'].includes(f),f)}
+// Application plans
+const P=require('./plan.js'),day0='2026-12-29',book=(id,q={},own)=>{const x=m.bookmarks(L,[id],{...p,...q},now)[0];return{x,plan:P.makePlan(x,{...p,...q},own,day0)}};
+{const {plan:s}=book('siegen-mech',{field:'engineering',docs:{}},{from:day0,done:[]}),by=k=>s.steps.find(t=>t.key===k)?.by;a.equal(by('send'),'2027-04-26');a.equal(by('transcript'),'2027-03-31');a.equal(s.steps.at(-1).key,'send');a.ok(s.steps.every((t,i)=>!i||s.steps[i-1].by<=t.by));a.equal(s.ready,0)}
+{const {plan:s}=book('dtu',{docs:{transcript:1}},{from:day0,done:['confirm']});a.ok(s.steps.every(t=>t.by>=day0&&t.by<='2027-01-15'));a.equal(s.ready,2);a.ok(s.steps.find(t=>t.key==='motivation').by<s.steps.at(-1).by)}
+a.ok(book('dtu',{docs:{}},{from:'2026-11-01',done:[]}).plan.steps.find(t=>t.key==='confirm').late);a.equal(book('dtu',{},{from:day0,done:['send']}).plan.sent,true);
+a.equal(book('dtu',{nat:'France'}).plan,null);a.ok(book('eth').plan.steps.every(t=>!t.by));a.equal(book('helsinki').plan.steps.at(-1).by>='2027-01-05',true);
+{const n=P.nextSteps([book('dtu',{docs:{}}),book('siegen-mech',{docs:{}}),book('eth',{docs:{}}),book('aarhus',{},{from:day0,done:['send']})]),tr=n.filter(t=>t.key==='transcript');a.equal(tr.length,1);a.equal(tr[0].names.length,3);a.equal(tr[0].by,book('dtu',{docs:{}}).plan.steps.find(t=>t.key==='transcript').by);a.equal(n.filter(t=>t.key==='send').length,3);a.ok(!n.some(t=>t.id==='aarhus'))}
+for(const s of L){const {plan:q}=book(s.id,{level:s.levels[0],docs:{},nat:'Kenya'});if(q)a.ok(q.steps.length>1&&q.steps.every(t=>t.title&&(!t.by||(t.by>=day0&&t.by<=current0(s)))),s.id)}
+function current0(s){return m.current(s,now).deadline}
 const KEY=new Set(Object.keys(t.SUBJECTS));for(const s of L)for(const k of s.rules.courses||[])a.ok(KEY.has(k),k);
 const rows=x=>t.readCourses(x).map(c=>[c.title,c.units,c.subject].join('|'));
 a.deepEqual(rows('Matric No: FUE/2018/1234\nMTH 201 Linear Algebra 1 3 65 B 12\nCSC 201 Computer Programming I 4 55 C 12\nSTA 202 Probability and\nStatistics 2 71 A 10\nCSC 305 Operating Systems 3 30 F 0\ncsc 305 Operating Systems 3 62 B 12\nPHY 101 General Physics 3 58 Cc 9\nTotal Units: 15'),['Linear Algebra 1|3|algebra','Computer Programming I|4|programming','Probability and Statistics|2|statistics','Operating Systems|3|computing','General Physics|3|physics']);

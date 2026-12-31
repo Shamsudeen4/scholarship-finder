@@ -1,0 +1,54 @@
+// Turns a bookmark into steps with dates. Pure logic, no page code.
+// lead: how many days before the deadline a step should be done. The dates are our suggestion, not a rule of the school.
+const STEP = {
+  confirm: [45, 'Check the details', ''],
+  test: [40, '', 'Book early. Results take time to arrive.'],
+  gre: [40, 'Take the GRE', 'Book early. Results take time to arrive.'],
+  passport: [40, 'Get your passport', 'Check that it will not expire soon.'],
+  transcript: [30, 'Get your transcript', 'Ask your school’s records office. It can take weeks.'],
+  degree: [30, 'Get your degree or school certificate', 'Still studying? Ask if a letter from your school is enough.'],
+  referees: [30, 'Ask two referees', 'Choose lecturers or managers who know you well, and give them time to write.'],
+  moi: [30, 'Get an English proficiency letter', 'Ask your school to confirm that you were taught in English.'],
+  cv: [18, 'Write your CV', 'Keep it short, with your studies and work first.'],
+  motivation: [14, 'Write your motivation letter', 'Change it for each scholarship: why this course, and why you.'],
+  send: [4, 'Send your application', 'Do not wait for the last day. Sites can be slow then.'],
+};
+const shiftDay = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+const gap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+
+// x: a matched bookmark. own: {from: day the plan started, done: steps ticked for this scholarship only}
+// Returns null when there is nothing to plan: a rule is not met, or it has closed.
+function makePlan(x, p, own, today) {
+  const { s, checks, status } = x, r = s.rules, steps = [], done = own?.done || [];
+  if (status === 'no' || (x.days !== null && x.days < 0)) return null;
+  const add = (key, ok, more) => steps.push({ key, title: STEP[key][1], hint: STEP[key][2], done: ok, ...more });
+  const confirm = checks.filter(c => c.state === 'ask').map(c => c.text);
+  if (confirm.length) add('confirm', done.includes('confirm'), { own: true, list: confirm });
+  for (const d of s.docs) add(d, !!p.docs[d]);
+  if (r.eng) { const [state, , route] = checkEnglish(r.eng, p), need = [r.eng.ielts && 'IELTS ' + r.eng.ielts.toFixed(1), r.eng.toefl && 'TOEFL ' + r.eng.toefl].filter(Boolean).join(' or ');
+    if (route === 'letter') add('moi', state === 'ok');
+    else if (route === 'test') add('test', state === 'ok', { title: `Get ${need}`, ielts: r.eng.ielts || 0, toefl: r.eng.toefl || 0 }); }
+  if (r.gre === 'outside-europe' && p.studied !== 'europe') add('gre', !!p.gre);
+  add('send', done.includes('send'), { own: true });
+  // With less time than usual, every step moves closer together
+  const from = own?.from && own.from < today ? own.from : today, total = s.deadline ? Math.max(0, gap(from, s.deadline)) : 0, tight = Math.min(1, total / 50);
+  for (const t of steps) if (s.deadline) { t.by = shiftDay(s.deadline, -Math.min(total, Math.ceil(STEP[t.key][0] * tight)));
+    if (t.key === 'send' && s.opens && t.by < s.opens) t.by = s.opens;
+    if (t.by < today && !t.done) { t.late = true; t.by = today; } }
+  steps.sort((a, b) => STEP[b.key][0] - STEP[a.key][0]);
+  const sent = done.includes('send');
+  return { steps, sent, ready: steps.filter(t => t.done).length, total: steps.length, short: !sent && x.days !== null && x.days < 21 && steps.some(t => ['test', 'gre'].includes(t.key) && !t.done) };
+}
+
+// One list for all bookmarks. A paper that several scholarships need shows once, with its earliest date.
+function nextSteps(items) {
+  const all = [], shared = {};
+  for (const { x, plan } of items) if (plan && !plan.sent) for (const t of plan.steps) if (!t.done) {
+    if (t.own) { all.push({ ...t, id: x.s.id, names: [x.s] }); continue; }
+    const o = shared[t.key]; if (!o) { all.push(shared[t.key] = { ...t, names: [x.s] }); continue; }
+    o.names.push(x.s); o.late ||= t.late; if (t.by && (!o.by || t.by < o.by)) o.by = t.by;
+    if (t.key === 'test') { o.ielts = Math.max(o.ielts, t.ielts); o.toefl = Math.max(o.toefl, t.toefl); o.title = 'Get ' + [o.ielts && 'IELTS ' + o.ielts.toFixed(1), o.toefl && 'TOEFL ' + o.toefl].filter(Boolean).join(' or '); }
+  }
+  return all.sort((a, b) => (a.by || '9').localeCompare(b.by || '9') || STEP[b.key][0] - STEP[a.key][0]);
+}
+if (typeof module !== 'undefined') { Object.assign(globalThis, { checkEnglish: require('./match.js').checkEnglish }); module.exports = { makePlan, nextSteps, STEP }; }

@@ -27,6 +27,27 @@ function checkEnglish(e, p) {
   return ['fix', `You need ${need}.` + (e.moi === false && p.taught ? ' An English proficiency letter is not accepted.' : ''), 'test'];
 }
 
+const AREA = { maths:'maths and statistics', computing:'computer science', natural:'natural sciences', health:'health or nutrition', mechanics:'mechanics, heat and fluids', economics:'economics' };
+const PARTS = { natural: ['physics', 'chemistry', 'biology'] };
+const TOPIC = { algebra:'linear algebra', calculus:'calculus', statistics:'statistics and probability', discrete:'discrete maths', programming:'programming', algorithms:'algorithms and data structures', theory:'theory of computing', architecture:'computer architecture', networks:'computer networks', software:'software engineering', maths:'maths' };
+const and = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0];
+// Credits in one subject, from the student's transcript. Our count is an estimate, so a small gap only asks to confirm.
+function checkCredits(x, p) {
+  const e = p.ects, rule = `${x.min} ECTS in ${AREA[x.of]}`;
+  if (!e) return ['ask', `Needs ${rule}. Upload your transcript to check.`];
+  const have = (PARTS[x.of] || [x.of]).reduce((n, a) => n + (e.areas[a] || 0), 0), part = have / e.total, close = have >= x.min * .75;
+  // Some universities accept a share of the degree when it has no ECTS. Less than that is for them to decide.
+  if (x.share && e.local && e.years >= 4 && close) return [part >= x.share ? 'ok' : 'ask', `By our estimate, about ${Math.round(part * 100)}% of your degree is ${AREA[x.of]}. About two thirds is enough for a four-year degree without ECTS.` + (part >= x.share ? '' : ' With less, ask the department.')];
+  const text = `By our estimate, you have about ${Math.round(have)} ECTS in ${AREA[x.of]}. They want ${x.min}.`;
+  return have >= x.min ? ['ok', text] : x.soft ? ['ask', text + ' Some degrees are excused, so see the note below.'] : close ? ['ask', text + ' It is close, so ask the department.'] : e.sure ? ['no', text] : ['ask', text + ' We may have missed some courses, so check your list.'];
+}
+function checkCourses(r, p) {
+  const names = l => and(l.map(k => TOPIC[k])), verb = r.advised ? 'They recommend' : 'They want';
+  if (!p.ects) return ['ask', `${verb} courses in ${names(r.courses)}. Upload your transcript to check.`];
+  const miss = r.courses.filter(k => k === 'maths' ? !p.ects.areas.maths : !(k in p.ects.topics));
+  return miss.length ? ['ask', `${verb} courses in ${names(r.courses)}. We did not see ${names(miss)} in your transcript.`] : ['ok', `Your transcript shows the courses they ${r.advised ? 'recommend' : 'want'}: ${names(r.courses)}.`];
+}
+
 // Returns {status, checks}. ready: meets every rule. ask: nothing against you, confirm details.
 // fix: something you can still get. no: a rule you do not meet.
 function match(s, p) {
@@ -39,6 +60,8 @@ function match(s, p) {
     else add(r.soft ? 'ask' : 'no', `Your grade is about ${g.toFixed(1)} in Germany and the cutoff is ${r.german}.` + (r.soft ? ' ' + r.soft : '')); }
   if (r.pct) { const min = r.pctHealth && p.field === 'health' ? r.pctHealth : r.pct[p.level] ?? r.pct, v = percent(p.grade, p.best, p.pass), label = r.pctText || min + '%';
     v === null ? add('ask', `Needs at least ${label}.`) : v >= min ? add('ok', `Your grade is ${Math.floor(v)}%. The minimum is ${label}.`) : add(r.pctSoft ? 'ask' : 'no', `Your grade is ${Math.floor(v)}% and the minimum is ${label}.` + (r.pctSoft ? ' ' + r.pctSoft : '')); }
+  for (const x of r.credits || []) add(...checkCredits(x, p));
+  if (r.courses) add(...checkCourses(r, p));
   if (r.work) { const h = (p.years || 0) * 1800; h >= r.work ? add('ok', `You have enough work experience (${r.work.toLocaleString('en')} hours).`) : add('no', `Needs ${r.work.toLocaleString('en')} hours of work experience, about ${(r.work / 1800).toFixed(1)} years full time.`); }
   if (r.eng) add(...checkEnglish(r.eng, p).slice(0, 2));
   if (r.gre === false) add('ok', 'GRE is not required.');

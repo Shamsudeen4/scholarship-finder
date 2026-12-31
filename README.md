@@ -3,7 +3,16 @@ Static site, no build step. Serve the folder (`python3 -m http.server`) and open
 - `data.js`: scholarships and their rules. Edit this to add schools.
 - `match.js`: decides if a person qualifies, sorts bookmarks and builds the calendar alarms.
 - `app.js`, `index.html`, `style.css`: the page.
-Reading photos of transcripts only works where the page runs on claude.ai. PDFs with real text work anywhere.
+- `scan.js`: gets the text out of a transcript (PDF, scan or photo). It straightens the picture and removes table lines first.
+- `transcript.js`: finds the courses and units in that text, and estimates ECTS per subject.
+
+## Transcripts
+
+Transcripts are read in the student's own browser and are never uploaded. The first scan or photo downloads about 7 MB from `vendor/ocr`. Text recognition is set to English.
+
+ECTS figures are estimates: 60 ECTS for each full-time year, shared out by the student's own credit units. In `data.js`, `credits` holds a programme's minimum per subject and `courses` lists the subjects it wants to see. Only add these from the university's own page.
+
+`vendor/` holds [pdf.js](https://github.com/mozilla/pdf.js) and [tesseract.js](https://github.com/naptha/tesseract.js) (both Apache 2.0, licences in the same folder).
 
 ## Email reminders
 

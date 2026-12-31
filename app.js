@@ -1,46 +1,50 @@
 {
 const $ = id => document.getElementById(id), KEY = 'scholarship-finder-v1';
 const FIELDS = { computing:'Computing, data and AI', engineering:'Engineering', business:'Business and economics', health:'Medicine and health', environment:'Agriculture and environment', science:'Natural sciences', social:'Social science and policy', education:'Education', humanities:'Arts and humanities', law:'Law', other:'Something else' };
-const NATS = [...new Set([...PROGRAMMES.flatMap(s => s.rules.nat || []), 'Afghanistan','Algeria','Argentina','Benin','Botswana','Cambodia','Cameroon','Chile','China','Congo (DRC)','Côte d’Ivoire','Ethiopia','Gambia','Iran','Kazakhstan','Lebanon','Malawi','Mongolia','Mozambique','Myanmar','Namibia','Nepal','Palestine','Philippines','Russia','Sierra Leone','Singapore','Somalia','Sri Lanka','Sudan','Syria','Togo','Tunisia','United Kingdom','Yemen','Zimbabwe'])].sort((a, b) => a.localeCompare(b)).concat('Another country');
 const COUNTRIES = [...new Set(PROGRAMMES.map(s => s.country))];
 const NAMES = { ready:'You can apply', ask:'Likely, confirm first', fix:'Something missing', no:'Not eligible' };
 const ROUTES = { letter:'No IELTS needed: they accept an English proficiency letter', degree:'No IELTS needed: your degree counts', waec:'No IELTS needed: they accept WAEC or NECO English', exempt:'No IELTS needed: your country is on the exempt list', none:'No IELTS asked by the scholarship', test:'IELTS or TOEFL needed', unknown:'IELTS rule not confirmed' };
 const KEYS = { ok:'Met', ask:'Confirm', fix:'Missing', no:'Not met' };
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const opts = o => Object.entries(o).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
-const PAGES = ['home', 'profile', 'matches', 'bookmarks', 'account'], STEPS = ['Studies', 'About you', 'Papers', 'Places'];
+const PAGES = ['home', 'profile', 'matches', 'bookmarks', 'account'], STEPS = ['Places', 'Studies', 'About you', 'Papers'];
 const FLAGS = { Germany:'de', Hungary:'hu', Sweden:'se', 'Türkiye':'tr', 'Europe (several countries)':'eu', 'United Kingdom':'gb', 'United States':'us', Canada:'ca', Italy:'it', 'Saudi Arabia':'sa', Qatar:'qa', 'United Arab Emirates':'ae', China:'cn', Singapore:'sg', 'South Korea':'kr', Japan:'jp', Australia:'au', 'New Zealand':'nz', Rwanda:'rw', 'South Africa':'za', Cameroon:'cm', Egypt:'eg', Mauritius:'mu', Ghana:'gh', Uganda:'ug', 'Africa (several countries)':'africa' };
 // Europe and Africa have a union flag. The others have none, so they show the flags of the countries listed.
 const REGIONS = { 'North America':0, 'Europe':'eu', 'Africa':'africa', 'Middle East':0, 'Asia':0, 'Oceania':0 };
 const img = f => `<img class="flag" src="flags/${f}.svg" alt="" width="64" height="48">`, flagOf = s => img(FLAGS[s.country] || 'world');
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 $('field').innerHTML = opts(FIELDS);
-$('nat').innerHTML = NATS.map(n => `<option>${n}</option>`).join('');
+const world = WORLD.map(n => `<option>${n}</option>`).join('');
+$('nat').innerHTML = '<option value="">Choose a country</option>' + world; $('studied').innerHTML = $('nat').innerHTML;
 const tick = (id, text, on) => `<label><input type="checkbox" id="${id}" ${on ? 'checked' : ''}>${text}</label>`;
 $('docs').innerHTML = Object.entries(DOCS).map(([k, t]) => tick('d-' + k, t, ['transcript','degree','passport','moi'].includes(k))).join('');
-$('countries').innerHTML = COUNTRIES.map((c, i) => tick('c-' + i, c, true)).join('');
-$('continents').innerHTML = Object.keys(REGIONS).map(c => `<button type="button" data-go="${c}">${c}</button>`).join('');
+const TESTS = { ielts:'IELTS', toefl:'TOEFL iBT', gre:'GRE' };
+$('tests').innerHTML = Object.entries(TESTS).map(([k, n]) => tick('t-' + k, n)).join('');
 const icon = k => `<svg aria-hidden="true"><use href="#i-${k}"/></svg>`;
 $('dest').innerHTML = Object.entries(REGIONS).map(([c, k]) => { const n = PROGRAMMES.filter(s => CONTINENTS[c].includes(s.country)).length;
   return `<button type="button" data-go="${c}"><span class="flags">${k ? img(k) : CONTINENTS[c].map(x => img(FLAGS[x])).join('')}</span><span><b>${c}</b>${n} ${n === 1 ? 'programme' : 'programmes'}</span></button>`; }).join('');
 $('place').innerHTML = '<option value="all">Everywhere</option>' + Object.keys(REGIONS).map(c => `<option>${c}</option>`).join('') + '<option value="own">My own choice</option>';
-$('nat').value = 'Bangladesh';
-if (!window.claude) { $('scan').textContent = 'Optional. Choose a PDF and we fill in your grade for you to check. It is read on your device and never uploaded.'; $('file').accept = '.pdf,.txt'; }
+$('nat').value = $('studied').value = 'Bangladesh';
 $('about').textContent = `${PROGRAMMES.length} programmes, last checked ${CHECKED}. Rules and dates change, so confirm on the official page before you apply or pay any fee.`;
 
 const inputs = [...$('form').querySelectorAll('input:not([type=file]),select')], sets = [...$('form').querySelectorAll('fieldset')];
-let saved = [], tab = 'open', touched = false, page = 'home', step = 0, find = '';
-const state = () => ({ v: Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value])), saved, touched });
-// A country added since the last visit follows the student's choice for Rwanda, the first African one
-const load = d => { if (!d?.v) return; COUNTRIES.forEach((c, i) => { if (!('c-' + i in d.v) && CONTINENTS.Africa.includes(c)) d.v['c-' + i] = d.v['c-' + COUNTRIES.indexOf('Rwanda')]; }); for (const e of inputs) if (e.id in d.v) e.type === 'checkbox' ? e.checked = d.v[e.id] : e.value = d.v[e.id]; saved = d.saved || []; touched = d.touched; };
+let saved = [], tab = 'open', touched = false, page = 'home', step = 0, find = '', picked = [], courses = [];
+const state = () => ({ v: Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value])), saved, touched, picked, courses });
+const load = d => { if (!d?.v) return; const v = d.v;
+  // Details saved by the first version of this form
+  if (!d.picked) { d.picked = COUNTRIES.filter((c, i) => v['c-' + i]); if (COUNTRIES.every((c, i) => v['c-' + i] !== false)) d.picked = [];
+    v['t-ielts'] = !!v.ielts; v['t-toefl'] = !!v.toefl; v['t-gre'] = !!v.gre; if (v.studied === 'other' && WORLD.includes(v.nat) && ![...NATIVE, ...EUROPE].includes(v.nat)) v.studied = v.nat; }
+  for (const e of inputs) if (e.id in v) { e.type === 'checkbox' ? e.checked = v[e.id] : e.value = v[e.id]; if (e.matches('select') && e.selectedIndex < 0) e.value = ''; }
+  saved = d.saved || []; touched = d.touched; picked = (d.picked || []).filter(c => COUNTRIES.includes(c)); courses = d.courses || []; };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(state())); } catch {} };
 try { load(JSON.parse(localStorage.getItem(KEY))); } catch {}
 
 let online = false, user = null, timer;
 const num = id => $(id).value === '' ? NaN : +$(id).value;
 const profile = () => ({ nat: $('nat').value, age: num('age') || 0, level: $('level').value, field: $('field').value, grade: num('grade'), best: num('best'), pass: num('pass'),
-  studied: $('studied').value, taught: !!$('taught').value, years: num('years') || 0, ielts: num('ielts') || 0, toefl: num('toefl') || 0, gre: !!$('gre').value,
-  docs: Object.fromEntries(Object.keys(DOCS).map(k => [k, $('d-' + k).checked])), countries: COUNTRIES.filter((c, i) => $('c-' + i).checked) });
+  studied: NATIVE.includes($('studied').value) ? 'native' : EUROPE.includes($('studied').value) ? 'europe' : 'other', taught: !!$('taught').value, years: num('years') || 0, ielts: $('t-ielts').checked && num('ielts') || 0, toefl: $('t-toefl').checked && num('toefl') || 0, gre: $('t-gre').checked,
+  ects: $('level').value === 'bachelor' || !courses.length ? null : toEcts(courses, num('span'), num('units')),
+  docs: Object.fromEntries(Object.keys(DOCS).map(k => [k, $('d-' + k).checked])), countries: picked.length ? [...picked, 'Worldwide'] : COUNTRIES });
 
 const item = c => `<li class="${c.state}"><b>${KEYS[c.state]}</b><span>${esc(c.text)}</span></li>`;
 const left = d => d < 0 ? 'Closed' : d === 0 ? 'Closes today' : d === 1 ? 'day left' : 'days left';
@@ -66,17 +70,18 @@ function card({ s, days, status, checks, route }) {
 function draw() {
   const p = profile(), g = germanGrade(p.grade, p.best, p.pass);
   $('sample').hidden = $('example').hidden = touched;
-  $('conv').textContent = g === null ? 'Enter a grade between the lowest pass and the best possible.' : '';
-  $('conv').hidden = g !== null;
+  $('conv').textContent = g !== null ? '' : $('grade').value === '' ? 'Enter your grade.' : [p.best, p.pass].every(Number.isFinite) ? `Enter a grade between ${Math.min(p.best, p.pass)} and ${Math.max(p.best, p.pass)}.` : 'Enter the best possible grade and the lowest pass.';
+  $('conv').hidden = g !== null; for (const e of document.querySelectorAll('.own')) e.hidden = !!$('scale').value;
+  for (const [k, id] of [['ielts', 'ielts'], ['toefl', 'toefl'], ['gre', 'greS']]) $(id).parentNode.hidden = !$('t-' + k).checked;
+  subjects(); where2go();
   $('d-waec').parentNode.hidden = !WA.includes(p.nat);
 
   // Matches
-  const same = f => COUNTRIES.every(c => f(c) === p.countries.includes(c));
-  $('place').value = same(() => true) ? 'all' : Object.keys(REGIONS).find(c => same(inside(c))) || 'own';
+  $('place').value = !picked.length ? 'all' : Object.keys(REGIONS).find(c => picked.length === CONTINENTS[c].length && CONTINENTS[c].every(x => picked.includes(x))) || 'own';
   $('place').lastElementChild.hidden = $('place').value !== 'own';
   let all = search(PROGRAMMES, p);
   const count = (l, k) => l.filter(x => !x.later && x.status === k).length, live = count(all, 'ready') + count(all, 'ask');
-  $('view').innerHTML = p.countries.map(c => img(FLAGS[c] || 'world')).join('');
+  $('view').innerHTML = p.countries.filter(c => FLAGS[c]).map(c => img(FLAGS[c])).join('');
   $('liveN').textContent = live; $('liveT').textContent = `${live === 1 ? 'scholarship or course you' : 'scholarships and courses you'} can apply to, or likely can`;
   home(all, live, p);
   const regions = [...new Set(all.map(x => x.s.region))].filter(r => r !== 'Nationwide').sort(), r0 = $('region').value;
@@ -94,7 +99,7 @@ function draw() {
   if (q && !find && !T[tab][1]) tab = Object.keys(T).find(k => T[k][1]) || tab;
   $('tabs').innerHTML = Object.entries(T).map(([k, [t, c]]) => `<button type="button" id="tab-${k}" data-tab="${k}" aria-pressed="${k === tab}">${t} <span>${c}</span></button>`).join('');
   const show = tab === 'later' ? later : all.filter(x => tab === 'open' ? ['ready', 'ask'].includes(x.status) : x.status === tab);
-  $('list').innerHTML = page !== 'matches' ? '' : show.map(card).join('') || `<div class="empty"><p>${q ? `Nothing found for “${esc($('q').value.trim())}” with your level, course and places.` : !p.countries.length ? 'You have not picked any country yet.' : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more places, or look under “Something missing”.'}</p>${q && $('place').value === 'all' ? '<button type="button" class="btn" data-go="clear">Clear the search</button>' : '<button type="button" class="btn" data-go="all">Search everywhere</button>'}</div>`;
+  $('list').innerHTML = page !== 'matches' ? '' : show.map(card).join('') || `<div class="empty"><p>${q ? `Nothing found for “${esc($('q').value.trim())}” with your level, course and places.` : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more places, or look under “Something missing”.'}</p>${q && $('place').value === 'all' ? '<button type="button" class="btn" data-go="clear">Clear the search</button>' : '<button type="button" class="btn" data-go="all">Search everywhere</button>'}</div>`;
   $('foot').textContent = `${PROGRAMMES.length} programmes in the database, last checked ${CHECKED}.`;
 
   // One programme opened from the home page
@@ -167,24 +172,57 @@ function toStep(n) {
   $('steps').innerHTML = STEPS.map((t, i) => `<button type="button" data-step="${i}" class="${i < step ? 'done' : ''}" ${i === step ? 'aria-current="step"' : ''}>${t}</button>`).join('');
   $('back').hidden = !step; $('fwd').textContent = step === 3 ? 'See my matches' : 'Next';
 }
-const inside = c => x => CONTINENTS[c].includes(x) || x === 'Worldwide';
-const pick = f => { COUNTRIES.forEach((c, i) => $('c-' + i).checked = f(c)); store(); draw(); };
+const pick = l => { picked = [...l]; store(); draw(); };
+
+// Places: one part of the world open at a time
+let openPlace = '', placesNow = '';
+const amount = c => PROGRAMMES.filter(s => s.country === c).length, plain = c => c.replace(/^\w+ \(several countries\)$/, 'Several countries together');
+function where2go() {
+  $('pickedT').innerHTML = picked.length ? `<b>${picked.length} ${picked.length === 1 ? 'country' : 'countries'} picked:</b> ${esc(picked.map(c => c.replace(' (several countries)', ', several countries')).join(', '))}` : '<b>Searching everywhere.</b>';
+  $('none').hidden = !picked.length;
+  const now = openPlace + '|' + picked.join(); if (now === placesNow) return; placesNow = now;
+  const had = document.activeElement?.closest?.('#places') && document.activeElement.dataset.key;
+  $('places').innerHTML = Object.entries(REGIONS).map(([r, k]) => { const l = CONTINENTS[r], n = l.filter(c => picked.includes(c)).length, on = r === openPlace;
+    return `<div><button type="button" data-place="${r}" data-key="${r}" aria-expanded="${on}">${img(k || FLAGS[l[0]])}<b>${r}</b><span>${n ? `${n} of ${l.length} picked` : `${l.length} ${l.length === 1 ? 'country' : 'countries'}`}</span>${icon('next')}</button>${on ? `<div class="in"><label><input type="checkbox" data-all="${r}" data-key="all" ${n === l.length ? 'checked' : ''}><b>All of ${r}</b></label>${l.map(c => `<label><input type="checkbox" data-c="${esc(c)}" data-key="${esc(c)}" ${picked.includes(c) ? 'checked' : ''}>${img(FLAGS[c])}<span>${esc(plain(c))}<small>${amount(c)} ${amount(c) === 1 ? 'programme' : 'programmes'}</small></span></label>`).join('')}</div>` : ''}</div>`; }).join('');
+  if (had) [...$('places').querySelectorAll('[data-key]')].find(e => e.dataset.key === had)?.focus({ preventScroll: true });
+}
+$('places').addEventListener('change', e => { e.stopPropagation(); const d = e.target.dataset, on = e.target.checked, l = d.all ? CONTINENTS[d.all] : [d.c];
+  picked = on ? [...new Set([...picked, ...l])] : picked.filter(c => !l.includes(c)); change(); });
+
+// Courses from the transcript, counted per subject area
+const rowHtml = (c, i) => `<div class="course"><input data-i="${i}" data-k="title" value="${esc(c.title)}" aria-label="Course name" placeholder="Course name"><select data-i="${i}" data-k="subject" aria-label="Subject of ${esc(c.title || 'this course')}">${Object.entries(SUBJECTS).map(([k, [n]]) => `<option value="${k}" ${k === c.subject ? 'selected' : ''}>${n}</option>`).join('')}</select><input data-i="${i}" data-k="units" type="number" inputmode="decimal" min="0" max="60" step="0.5" value="${c.units ?? ''}" aria-label="Credit units of ${esc(c.title || 'this course')}" placeholder="Units"><button type="button" data-drop="${i}" aria-label="Remove ${esc(c.title || 'this course')}">×</button></div>`;
+const listCourses = () => $('rows').innerHTML = courses.map(rowHtml).join('');
+function subjects() {
+  $('courses').hidden = !courses.length; $('addFirst').hidden = !!courses.length; if (!courses.length) return;
+  const e = toEcts(courses, num('span'), num('units')), blank = courses.filter(c => !c.units).length, l = e ? Object.entries(e.areas).filter(([k, v]) => v > 0 && k !== 'other').sort((a, b) => b[1] - a[1]) : [];
+  $('bars').innerHTML = l.map(([k, v]) => `<div class="bar"><b>${AREAS[k]}</b><span>${Math.round(v)} ECTS</span><i><u style="width:${v / l[0][1] * 100}%"></u></i><small>${esc([...new Set(courses.filter(c => SUBJECTS[c.subject]?.[1] === k && c.units).map(c => SUBJECTS[c.subject][0]))].filter(n => n !== AREAS[k]).join(', '))}</small></div>`).join('') || '<p>Add the credit units of your courses to see this.</p>';
+  $('ectsT').textContent = `This is an estimate. ECTS counts 60 credits for each full-time year, so we scale your units to a ${$('span').value}-year degree. The university makes the final decision.`;
+  $('listT').textContent = `Check your ${courses.length} ${courses.length === 1 ? 'course' : 'courses'}${blank ? `: ${blank} without units` : ''}`;
+}
+const addCourse = () => { courses.push({ code: '', title: '', units: null, subject: 'other' }); listCourses(); $('listBox').open = true; change(); $('rows').lastElementChild.querySelector('input').focus(); };
+$('addFirst').onclick = $('addRow').onclick = addCourse;
+$('clearRows').onclick = () => { courses = []; $('units').value = ''; listCourses(); change(); $('scan').textContent = 'Your courses were removed.'; $('file').focus(); };
+$('rows').addEventListener('input', e => { e.stopPropagation(); const { i, k } = e.target.dataset, c = courses[i], v = e.target.value; c[k] = k === 'units' ? +v || null : v;
+  // Typing a name picks the subject, until the student picks one
+  if (k === 'subject') c.set = true; if (k === 'title' && !c.set) { c.subject = subjectOf(v, c.code); e.target.nextElementSibling.value = c.subject; } change(); });
+$('rows').addEventListener('click', e => { const i = e.target.dataset.drop; if (i === undefined) return; courses.splice(i, 1); listCourses(); change(); ($('rows').children[Math.min(i, courses.length - 1)]?.querySelector('button') || $('addFirst')).focus(); });
 const change = () => { touched = true; store(); draw(); };
 $('form').addEventListener('input', e => { if (e.target.id === 'file') return;
   if (e.target.id === 'scale' && $('scale').value) [$('best').value, $('pass').value] = $('scale').value.split(',');
-  if (['best', 'pass'].includes(e.target.id)) $('scale').value = '';
+  if (/^t-/.test(e.target.id) && e.target.checked) { change(); return $({ 't-ielts': 'ielts', 't-toefl': 'toefl', 't-gre': 'greS' }[e.target.id]).focus(); }
   change(); });
 $('form').addEventListener('submit', e => { e.preventDefault(); if (step === 3) { go('matches'); focusPage(); } else { toStep(step + 1); scrollTo(0, 0); $('steps').children[step].focus({ preventScroll: true }); } });
 $('back').onclick = () => { toStep(step - 1); $('steps').children[step].focus({ preventScroll: true }); };
-$('all').onclick = () => pick(() => true); $('none').onclick = () => pick(() => false);
-$('place').onchange = () => { const v = $('place').value; if (v !== 'own') pick(v === 'all' ? () => true : inside(v)); };
+$('none').onclick = () => { picked = []; change(); $('places').querySelector('button').focus(); };
+$('place').onchange = () => { const v = $('place').value; if (v !== 'own') pick(v === 'all' ? [] : CONTINENTS[v]); };
 for (const id of ['region', 'fund', 'noielts']) $(id).addEventListener('input', draw);
 $('q').addEventListener('input', () => { if (page !== 'matches') go('matches'); find = ''; draw(); });
 document.addEventListener('toggle', e => { const id = e.target.dataset?.id; if (id) e.target.open ? opened.add(id) : opened.delete(id); }, true);
 document.addEventListener('click', e => {
-  const t = e.target.closest('a[href^="#"],[data-go],[data-tab],[data-save],[data-step],[data-to],[data-find]'); if (!t) return;
+  const t = e.target.closest('a[href^="#"],[data-go],[data-tab],[data-save],[data-step],[data-to],[data-find],[data-place]'); if (!t) return;
   const d = t.dataset;
-  if (d.go) { const c = d.go; find = ''; $('region').value = ''; if (c === 'clear') { $('q').value = ''; tab = 'open'; } if (c === 'all' || c === 'clear') for (const id of ['fund', 'noielts']) $(id).value = ''; else $('q').value = ''; pick(c === 'all' || c === 'clear' ? () => true : inside(c)); if (page === 'home') { tab = 'open'; go('matches'); focusPage(); } }
+  if (d.go) { const c = d.go; find = ''; $('region').value = ''; if (c === 'clear') { $('q').value = ''; tab = 'open'; } if (c === 'all' || c === 'clear') for (const id of ['fund', 'noielts']) $(id).value = ''; else $('q').value = ''; pick(c === 'all' || c === 'clear' ? [] : CONTINENTS[c]); if (page === 'home') { tab = 'open'; go('matches'); focusPage(); } }
+  else if (d.place) { openPlace = openPlace === d.place ? '' : d.place; where2go(); }
   else if (d.tab) { tab = d.tab; draw(); $('tab-' + tab).focus(); }
   else if (d.save) { const id = d.save; saved = saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id]; store(); push(); draw(); document.querySelector(`[data-save="${id}"]`)?.focus({ preventScroll: true }); }
   else if (d.step) { toStep(+d.step); $('steps').children[step].focus({ preventScroll: true }); }
@@ -246,38 +284,22 @@ $('ics').onclick = async () => {
   } catch { say('The file was not saved. Try again, or use the Google Calendar links below.'); }
 };
 
-// Transcript reading: PDF text is read in the browser. Photos and scans go to Claude, when the page runs on claude.ai.
-const PDF = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
-const pdfLib = () => window.pdfjsLib ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = PDF + 'pdf.min.js'; s.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = PDF + 'pdf.worker.min.js'; ok(); }; s.onerror = no; document.head.append(s); });
-let ai = null; window.claude?.use?.('sample').then(s => ai = s, () => {});
-async function readImage(images) {
-  if (!ai || !(await ai.limits()).images) return null;
-  const r = await ai.json('This is an academic transcript. Reply with only JSON: {"grade": final cumulative grade as a number or null, "best": best possible grade on its scale as a number or null}. Use null for anything not printed. Never guess.', { images });
-  return Number.isFinite(r?.grade) ? { grade: r.grade, best: Number.isFinite(r.best) ? r.best : null } : null;
-}
+// Transcript: scan.js gets the text, transcript.js finds the courses, and the student checks the list
 $('file').addEventListener('change', async e => {
-  const f = e.target.files[0], say = t => $('scan').textContent = t; if (!f) return;
-  say('Reading ' + f.name + '…');
+  const files = [...e.target.files], say = t => $('scan').textContent = t; if (!files.length) return;
+  $('file').disabled = true; say('Reading your transcript…');
   try {
-    let got = null;
-    if (f.type.startsWith('image/')) got = await readImage([f]);
-    else if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
-      await pdfLib(); const doc = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise; let text = '';
-      for (let i = 1; i <= Math.min(doc.numPages, 12); i++) text += ' ' + (await (await doc.getPage(i)).getTextContent()).items.map(t => t.str).join(' ');
-      got = readGrade(text);
-      if (!got && ai) { const imgs = [];
-        for (let i = Math.max(1, doc.numPages - 2); i <= doc.numPages; i++) { const pg = await doc.getPage(i), v = pg.getViewport({ scale: 1.6 }), c = document.createElement('canvas'); c.width = v.width; c.height = v.height;
-          await pg.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; imgs.push(await new Promise(r => c.toBlob(r, 'image/jpeg', .85))); }
-        got = await readImage(imgs); }
-    } else got = readGrade(await f.text());
-    if (!got) say('We could not find a final grade in that file. Please type it below.');
-    else { $('grade').value = got.grade; $('d-transcript').checked = true;
-      if (got.best) { const o = [...$('scale').options].find(o => +o.value.split(',')[0] === got.best && o.value); $('scale').value = o ? o.value : ''; $('best').value = got.best; if (o) $('pass').value = o.value.split(',')[1]; }
-      say(`Found a grade of ${got.grade}${got.best ? ' out of ' + got.best : ''}. Check it, and the scale, below.`); change(); }
-  } catch { say('That file could not be read. Please type your grade below.'); }
-  e.target.value = '';
+    const text = await scan(files, say, t => readCourses(t).length > 4), got = readGrade(text), list = readCourses(text), out = [];
+    if (list.length) { courses = list; const n = readTotal(text, list), u = list.reduce((s, c) => s + (c.units || 0), 0); $('units').value = n || u || ''; $('listBox').open = false; listCourses();
+      out.push(`Found ${list.length} ${list.length === 1 ? 'course' : 'courses'} and ${u} credit units.`, 'Check the list below, because reading is not perfect.'); }
+    if (got) { const o = got.best && [...$('scale').options].find(o => o.value && +o.value.split(',')[0] === got.best);
+      if (o) { $('scale').value = o.value; [$('best').value, $('pass').value] = o.value.split(','); } if (o || (!got.best && got.grade <= num('best'))) { $('grade').value = got.grade; out.push(`We also filled in your grade: ${got.grade}.`); } }
+    if (list.length || got) { $('d-transcript').checked = true; change(); }
+    say(!text.trim() ? 'We could not see any text. Try a sharper photo in good light, or type your courses.' : list.length ? out.join(' ') : (got ? out.join(' ') + ' ' : '') + 'We could not find a list of courses. Try a sharper, straight photo of each page, or type your courses.');
+  } catch (x) { say(x?.name === 'PasswordException' ? 'This PDF is locked with a password. Save a copy without one, or upload photos of the pages.' : x?.message === 'type' ? 'This photo type cannot be opened here. Save it as JPG or PNG and try again.' : 'That file could not be read. Check your internet, try again, or type your courses.'); }
+  $('file').disabled = false; e.target.value = '';
 });
-const start = d => { load(d); toStep(0); go(location.hash.startsWith('#login-') ? 'account' : location.hash.slice(1), true); connect(); };
+const start = d => { load(d); listCourses(); toStep(0); go(location.hash.startsWith('#login-') ? 'account' : location.hash.slice(1), true); connect(); };
 window.claude?.hot?.snapshot?.(state);
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start();
 }

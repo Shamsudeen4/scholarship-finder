@@ -1,6 +1,6 @@
 const a=require('assert'),fs=require('fs'),m=require('./match.js');
 const L=new Function(fs.readFileSync(__dirname+'/data.js','utf8')+';return PROGRAMMES')();
-const now=new Date(2026,11,29),p={nat:'Bangladesh',age:24,level:'master',field:'computing',grade:3.2,best:4,pass:2,studied:'other',taught:true,years:2,ielts:0,toefl:0,gre:false,docs:{transcript:1,degree:1,moi:1},countries:[...new Set(L.map(x=>x.country))]};
+const now=new Date(2026,11,29),p={nat:'Bangladesh',age:24,level:'master',field:'computing',grade:3.2,best:4,pass:2,studied:'other',taught:true,years:2,ielts:0,toefl:0,gre:false,docs:{transcript:1,degree:1,moi:1},ects:{areas:{maths:60,computing:170,mechanics:0},topics:{algebra:9,calculus:9,discrete:9,statistics:9,programming:9,theory:9,algorithms:9,architecture:9,networks:9,software:9},years:4,total:240,local:true,sure:true},countries:[...new Set(L.map(x=>x.country))]};
 const st=(id,q={})=>m.match(L.find(x=>x.id===id),{...p,...q}).status;
 a.equal(m.germanGrade(3.2,4,2),2.2);a.equal(m.germanGrade(2.3,1,4),2.3);a.equal(m.germanGrade(5,5,1),1);a.equal(m.germanGrade(1,4,2),null);
 a.equal(st('passau-cs'),'ready');a.equal(st('passau-cs',{docs:{transcript:1,degree:1}}),'fix');a.equal(st('passau-cs',{grade:2.5}),'ask');
@@ -41,4 +41,18 @@ const ics=m.calendar(B(L.map(x=>x.id)),now),ev=ics.split('BEGIN:VEVENT').length-
 a.equal(ev,ics.split('END:VALARM').length-1);a.ok(ics.split('\r\n').every(l=>Buffer.byteLength(l)<=75));a.ok(!/[^\r]\n/.test(ics));a.equal(new Set(ics.match(/UID:.*/g)).size,ev);
 fs.writeFileSync(require('os').tmpdir()+'/sf.ics',ics);
 a.equal(new Set(L.map(x=>x.id)).size,L.length);
+// credits
+const t=require('./transcript.js'),ec=(areas,q={})=>({areas,topics:{},years:4,total:240,local:true,sure:true,...q}),cr=(id,ects)=>R(id,{ects}).checks.filter(c=>/ECTS|degree is/.test(c.text)&&!/Upload/.test(c.text)).map(c=>c.state).join();
+a.equal(cr('passau-cs',ec({computing:165})),'ok');a.equal(cr('passau-cs',ec({computing:125})),'ask');a.equal(cr('passau-cs',ec({computing:60})),'no');a.equal(cr('passau-cs',ec({computing:60},{sure:false})),'ask');a.equal(cr('passau-cs',ec({computing:112},{local:false})),'ok');
+a.equal(cr('bremen-math',ec({maths:92})),'ok');a.equal(cr('bremen-math',ec({maths:40})),'no');a.equal(cr('siegen-mech',ec({maths:22,physics:8,chemistry:7})),'ok,ok');a.equal(cr('siegen-mech',ec({maths:2})),'ask,ask');a.equal(st('passau-cs',{ects:null}),'ask');
+a.ok(R('ufl-ai',{ects:{areas:{},topics:{programming:6}}}).checks.some(c=>c.state==='ask'&&/did not see linear algebra and statistics/.test(c.text)));
+const KEY=new Set(Object.keys(t.SUBJECTS));for(const s of L)for(const k of s.rules.courses||[])a.ok(KEY.has(k),k);
+const rows=x=>t.readCourses(x).map(c=>[c.title,c.units,c.subject].join('|'));
+a.deepEqual(rows('Matric No: FUE/2018/1234\nMTH 201 Linear Algebra 1 3 65 B 12\nCSC 201 Computer Programming I 4 55 C 12\nSTA 202 Probability and\nStatistics 2 71 A 10\nCSC 305 Operating Systems 3 30 F 0\ncsc 305 Operating Systems 3 62 B 12\nPHY 101 General Physics 3 58 Cc 9\nTotal Units: 15'),['Linear Algebra 1|3|algebra','Computer Programming I|4|programming','Probability and Statistics|2|statistics','Operating Systems|3|computing','General Physics|3|physics']);
+a.deepEqual(rows('MTH101 Calculus A 5 3 15\nCSC102 Data Structures B 4 3 12\nCSC103 Database Systems A 5 2 10\nPHY101 General Physics C 3 4 12'),['Calculus|3|calculus','Data Structures|3|algorithms','Database Systems|2|databases','General Physics|4|physics']);
+a.deepEqual(rows('MTH 101 Algebra 3 A MTH 102 Calculus 2 B\nCSC 101 Intro to Computing 3 B CSC 102 Python 2 A').length,4);
+a.deepEqual(rows('Linear Algebra 6.0 1.7\nAnalysis I 9.0 2.3\nDatabase Systems 6.0 1.3'),['Linear Algebra|6|algebra','Analysis I|9|calculus','Database Systems|6|databases']);
+a.equal(t.readTotal('Total Units Registered: 160',[{units:3}]),160);a.equal(t.readTotal('Total Units: 2',[{units:3}]),null);
+const E=t.toEcts([{units:30,subject:'algebra'},{units:90,subject:'programming'}],4,160);a.equal(E.areas.maths,45);a.equal(E.areas.computing,135);a.equal(t.toEcts([{units:null,subject:'algebra'}],4,0),null);
+const W=new Set(require('./data.js').WORLD);a.equal(W.size,198);for(const s of L)for(const n of [...(s.rules.nat||[]),...(s.rules.eng?.waec||[]),...(s.rules.eng?.exempt||[])])a.ok(W.has(n),n);
 console.log('all passed',L.length,'entries;',m.search(L,p,now).map(x=>x.s.id+':'+x.status).join(' '));

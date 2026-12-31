@@ -3,6 +3,11 @@
 <meta name="claude:search" content="A scholarship and university matcher with five pages: home, my details, matches, bookmarks and sign in. Enter a grade, course, nationality and documents, and see which programmes you can apply to, what is missing and the days left. Student dashboard with a left menu, top search, a navy welcome banner, match cards and country flags. Also called a scholarship search or study abroad eligibility checker.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<meta name="theme-color" content="#f8fafc">
+<script>/* Before the page is drawn, so it never flashes white */
+(() => { const ask = matchMedia('(prefers-color-scheme: dark)'), own = () => { try { return localStorage.getItem('scholarship-theme'); } catch {} };
+  window.theme = t => { if (t) try { localStorage.setItem('scholarship-theme', t); } catch {} t ||= own() || (ask.matches ? 'dark' : 'light'); document.documentElement.dataset.theme = t; document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0b1120' : '#f8fafc'; const b = document.getElementById('mode'); if (b) b.title = b.ariaLabel = t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'; };
+  theme(); ask.addEventListener('change', () => theme()); addEventListener('storage', e => { if (e.key === 'scholarship-theme') theme(); }); })();</script>
 <link rel="stylesheet" href="style.css"></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-logo" viewBox="0 0 24 24"><path d="M5 21V11a7 7 0 0 1 14 0v10zM9.500 21v-7a2.500 2.500 0 0 1 5 0v7"/></symbol>
@@ -14,6 +19,8 @@
 <symbol id="i-matches" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></symbol>
 <symbol id="i-bookmarks" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-5-6 5z"/></symbol>
 <symbol id="i-account" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.500"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M19 5l-1.700 1.700M6.700 17.300L5 19"/></symbol>
 </defs></svg>
 
 <div class="shell">
@@ -23,6 +30,7 @@
 <div class="body">
 <header><a class="logo" href="#home"><svg aria-hidden="true"><use href="#i-logo"/></svg>Scholarship finder</a>
 <label class="search"><svg aria-hidden="true"><use href="#i-matches"/></svg><input id="q" type="search" placeholder="Search school or scholarship" aria-label="Search school or scholarship"></label>
+<button type="button" class="mode" id="mode"><svg class="moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="sun" aria-hidden="true"><use href="#i-sun"/></svg></button>
 <a class="bell" id="bell" href="#bookmarks"><svg aria-hidden="true"><use href="#i-bell"/></svg></a>
 <a class="chip" href="#profile"><span class="face" id="face" aria-hidden="true"></span><span><b id="chipN"></b><small id="chipT"></small></span></a></header>
 

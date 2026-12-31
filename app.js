@@ -259,6 +259,7 @@ $('bookmarks').addEventListener('change', e => { const { stepKey: k, of } = e.ta
   else $(k === 'gre' ? 't-gre' : 'd-' + k).checked = on;
   store(); push(); draw();
   const left = $('todoL').querySelectorAll('[data-step-key]'); ($(id) || left[Math.min(at, left.length - 1)] || $('todoH')).focus({ preventScroll: true }); });
+$('mode').onclick = () => theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); theme();
 $('todoAll').onclick = () => { allSteps = !allSteps; draw(); };
 // Bookmarks and single programmes can be for another level or course than the student's own
 const fit = (x, p) => x.s.levels.includes(p.level) && (!x.s.fields || x.s.fields.includes(p.field)) ? x : { ...x, status: 'no', checks: [{ state: 'no', text: 'It is not for the level or course area in your details.' }, ...x.checks] };

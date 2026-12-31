@@ -3,6 +3,7 @@ Static site, no build step. Serve the folder (`python3 -m http.server`) and open
 - `data.js`: scholarships and their rules. Edit this to add schools.
 - `match.js`: decides if a person qualifies, sorts bookmarks and builds the calendar alarms.
 - `plan.js`: turns each bookmark into steps with suggested dates. Signed-in students keep their details and plans in their account.
+- Light and dark mode: colours are variables at the top and bottom of `style.css`. The site follows the device until the student picks one.
 - `app.js`, `index.html`, `style.css`: the page.
 - `scan.js`: gets the text out of a transcript (PDF, scan or photo). It straightens the picture and removes table lines first.
 - `transcript.js`: finds the courses and units in that text, and estimates ECTS per subject.

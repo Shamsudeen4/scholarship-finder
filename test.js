@@ -1,5 +1,5 @@
 const a=require('assert'),fs=require('fs'),m=require('./match.js');
-const L=new Function(fs.readFileSync(__dirname+'/data.js','utf8')+';return PROGRAMMES')();
+const L=new Function(fs.readFileSync(__dirname+'/tests/data-sample.js','utf8')+';return PROGRAMMES')();
 const now=new Date(2026,11,29),p={nat:'Bangladesh',age:24,level:'master',field:'computing',grade:3.2,best:4,pass:2,studied:'other',taught:true,years:2,ielts:0,toefl:0,gre:false,docs:{transcript:1,degree:1,moi:1},ects:{areas:{maths:60,computing:170,mechanics:0},topics:{algebra:9,calculus:9,discrete:9,statistics:9,programming:9,theory:9,algorithms:9,architecture:9,networks:9,software:9},years:4,total:240,local:true,sure:true},countries:[...new Set(L.map(x=>x.country))]};
 const st=(id,q={})=>m.match(L.find(x=>x.id===id),{...p,...q}).status;
 a.equal(m.germanGrade(3.2,4,2),2.2);a.equal(m.germanGrade(2.3,1,4),2.3);a.equal(m.germanGrade(5,5,1),1);a.equal(m.germanGrade(1,4,2),null);
@@ -26,7 +26,7 @@ a.equal(st('mandela-rhodes',ng),'ask');a.equal(st('mandela-rhodes'),'no');a.equa
 a.equal(st('cmu-africa',ng),'fix');a.equal(st('cmu-africa',{...ng,ielts:6.5}),'ask');a.equal(st('auc-african',{...ng,nat:'Egypt'}),'no');a.equal(st('auc-mcf',{...ng,nat:'Egypt'}),'ask');a.equal(st('auc-mcf',{...ng,grade:3.1}),'no');
 a.equal(st('mauritius',{...ng,level:'bachelor',age:26}),'no');a.equal(st('mauritius',{...ng,level:'phd',age:39}),'ask');
 const auc=d=>m.search(L,{...p,...ng},d).find(x=>x.s.id==='auc-african').s.deadline;a.equal(auc(now),'2027-01-03');a.equal(auc(new Date(2027,0,4)),'2027-04-22');
-const C=new Function(fs.readFileSync(__dirname+'/data.js','utf8')+';return CONTINENTS')(),all=Object.values(C).flat();
+const C=new Function(fs.readFileSync(__dirname+'/tests/data-sample.js','utf8')+';return CONTINENTS')(),all=Object.values(C).flat();
 const F=eval('('+/const FLAGS = (\{.*?\});/.exec(fs.readFileSync(__dirname+'/app.js','utf8'))[1]+')');for(const c of new Set(L.map(x=>x.country)))a.ok(c==='Worldwide'||fs.existsSync(__dirname+'/flags/'+F[c]+'.svg'),c+' flag');
 for(const c of new Set(L.map(x=>x.country)))a.ok(c==='Worldwide'||all.includes(c),c);
 // bookmarks and alarms
@@ -67,5 +67,5 @@ a.deepEqual(rows('MTH 101 Algebra 3 A MTH 102 Calculus 2 B\nCSC 101 Intro to Com
 a.deepEqual(rows('Linear Algebra 6.0 1.7\nAnalysis I 9.0 2.3\nDatabase Systems 6.0 1.3'),['Linear Algebra|6|algebra','Analysis I|9|calculus','Database Systems|6|databases']);
 a.equal(t.readTotal('Total Units Registered: 160',[{units:3}]),160);a.equal(t.readTotal('Total Units: 2',[{units:3}]),null);
 const E=t.toEcts([{units:30,subject:'algebra'},{units:90,subject:'programming'}],4,160);a.equal(E.areas.maths,45);a.equal(E.areas.computing,135);a.equal(t.toEcts([{units:null,subject:'algebra'}],4,0),null);
-const W=new Set(require('./data.js').WORLD);a.equal(W.size,198);for(const s of L)for(const n of [...(s.rules.nat||[]),...(s.rules.eng?.waec||[]),...(s.rules.eng?.exempt||[])])a.ok(W.has(n),n);
+const W=new Set(require('./tests/data-sample.js').WORLD);a.equal(W.size,198);for(const s of L)for(const n of [...(s.rules.nat||[]),...(s.rules.eng?.waec||[]),...(s.rules.eng?.exempt||[])])a.ok(W.has(n),n);
 console.log('all passed',L.length,'entries;',m.search(L,p,now).map(x=>x.s.id+':'+x.status).join(' '));

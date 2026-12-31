@@ -3,6 +3,7 @@ const assert = require('assert'), { SMTPServer } = require('smtp-server');
 const PORT = 3457, MAIL = 3458, SITE = 'http://localhost:' + PORT;
 if (!/localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL || '')) throw new Error('Set DATABASE_URL to a local test database.');
 Object.assign(process.env, { SITE_URL: SITE, SMTP_URL: `smtp://127.0.0.1:${MAIL}?ignoreTLS=true`, MAIL_FROM: 'Test <test@example.com>', CRON_SECRET: 'x'.repeat(24) });
+require.cache[require.resolve('../data.js')] = { exports: require('./data-sample.js') }; // The frozen list, so dates in these tests stay true
 const { query, close } = require('../lib/db.js'), { due } = require('../lib/due.js'), { run } = require('../api/reminders.js');
 const mails = []; let refuse = false;
 const smtp = new SMTPServer({ authOptional: true, disabledCommands: ['STARTTLS'], onData(s, _, cb) { let t = ''; s.on('data', c => t += c).on('end', () => { if (refuse) return cb(new Error('no')); mails.push({ to: s.id && this, text: t.replace(/=\r\n/g, '').replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) }); cb(); }); } });

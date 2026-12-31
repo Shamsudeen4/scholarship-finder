@@ -17,6 +17,10 @@ ECTS figures are estimates: 60 ECTS for each full-time year, shared out by the s
 
 `vendor/` holds [pdf.js](https://github.com/mozilla/pdf.js) and [tesseract.js](https://github.com/naptha/tesseract.js) (both Apache 2.0, licences in the same folder).
 
+## Keeping the list current
+
+The list is updated every week by following [UPDATING.md](UPDATING.md). `node tests/list.js --todo` prints what is due for a check.
+
 ## Email reminders
 
 Students join with their email under **My bookmarks**. A sign-in link that works once, for 30 minutes, proves the email. They then choose a password (stored only as a salted scrypt hash) and can sign in anywhere with it. The same link resets a forgotten password. Every day at 07:00 UTC, `api/reminders.js` emails anyone with a bookmark closing in 1 week, 3 days or today. If a day is missed, the next run catches up. Each reminder is sent once.
@@ -36,7 +40,7 @@ Gmail is fine for a first test, but it limits how many emails you can send in a 
 
 Copy `.env.example` to `.env`, fill it in, then run `npm install` and `npm run dev`.
 
-`npm test` checks the matching rules. `npm run test:server` checks accounts and emails, and needs `DATABASE_URL` set to an empty local Postgres database, because it deletes what is there.
+`npm test` checks the matching rules on a frozen copy of the list, and that the live list in `data.js` is well formed. `npm run test:server` checks accounts and emails, and needs `DATABASE_URL` set to an empty local Postgres database, because it deletes what is there.
 
 ## Flags
 

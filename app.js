@@ -25,7 +25,7 @@ $('dest').innerHTML = Object.entries(REGIONS).map(([c, k]) => { const n = PROGRA
   return `<button type="button" data-go="${c}"><span class="flags">${k ? img(k) : CONTINENTS[c].slice(0, 4).map(x => img(FLAGS[x])).join('')}</span><span><b>${c}</b>${n} ${n === 1 ? 'programme' : 'programmes'}</span></button>`; }).join('');
 $('place').innerHTML = '<option value="all">Everywhere</option>' + Object.keys(REGIONS).map(c => `<option>${c}</option>`).join('') + '<option value="own">My own choice</option>';
 $('nat').value = $('studied').value = 'Bangladesh';
-$('about').textContent = `${PROGRAMMES.length} programmes, last checked ${CHECKED}. Rules and dates change, so confirm on the official page before you apply or pay any fee.`;
+$('about').textContent = `${PROGRAMMES.length} programmes, list updated ${CHECKED}. Rules and dates change, so confirm on the official page before you apply or pay any fee.`;
 
 const inputs = [...$('form').querySelectorAll('input:not([type=file]),select')], sets = [...$('form').querySelectorAll('fieldset')];
 let saved = [], tab = 'open', touched = false, page = 'home', step = 0, find = '', picked = [], courses = [], plans = {}, allSteps = false, bTab = 'todo';
@@ -136,7 +136,7 @@ function draw() {
   const got = q ? PROGRAMMES.filter(s => applied(s.id) && (s.name + s.uni + s.country + s.region).toLowerCase().includes(q)) : [];
   const show = tab === 'later' ? later : all.filter(x => tab === 'open' ? ['ready', 'ask'].includes(x.status) : x.status === tab);
   $('list').innerHTML = page !== 'matches' ? '' : show.map(x => card(x)).join('') || `<div class="empty"><p>${q && got.length ? `You already applied to ${esc(got[0].name)}. It is under Bookmarks, in Applied.` : q ? `Nothing found for “${esc($('q').value.trim())}” with your level, course and places.` : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more places, or look under “Something missing”.'}</p>${q && $('place').value === 'all' ? '<button type="button" class="btn" data-go="clear">Clear the search</button>' : '<button type="button" class="btn" data-go="all">Search everywhere</button>'}</div>`;
-  $('foot').textContent = `${PROGRAMMES.length} programmes in the database, last checked ${CHECKED}.`;
+  $('foot').textContent = `${PROGRAMMES.length} programmes in the database, list updated ${CHECKED}.`;
 
   // One programme opened from the home page
   $('one').hidden = !find; $('filters').hidden = !!find; if (find) $('example').hidden = true;

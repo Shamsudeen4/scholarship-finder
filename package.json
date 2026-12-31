@@ -5,7 +5,7 @@
     "node": "22.x"
   },
   "scripts": {
-    "test": "node test.js",
+    "test": "node test.js && node tests/list.js",
     "test:server": "node tests/server.js",
     "dev": "node tests/dev.js"
   },

@@ -1,7 +1,8 @@
 name: Weekly scholarship update
 on:
-  schedule:
-    - cron: '23 3 * * 4' # Thursdays, 4:23 AM in Lagos
+  # Off: the list is updated every Monday from Claude, and this needs a paid API key. To turn it on, add the key and uncomment:
+  # schedule:
+  #   - cron: '23 3 * * 4' # Thursdays, 4:23 AM in Lagos
   workflow_dispatch:
     inputs:
       publish:

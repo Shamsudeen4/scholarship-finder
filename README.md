@@ -23,7 +23,7 @@ The list is updated every week by following [UPDATING.md](UPDATING.md). `node te
 
 ### Automatic updater
 
-`.github/workflows/update.yml` runs `updater/update.js` on GitHub every Thursday. It asks Claude, with web search, to check the dates and find new scholarships, then rewrites `UPDATES` and `ADDED` in `data.js` and publishes. The report is on the run's page under **Actions**.
+`.github/workflows/update.yml` runs `updater/update.js` on GitHub. Its weekly timer is off, because it needs a paid API key: the list is updated every Monday from Claude instead. To turn it on, add the key below and uncomment `schedule` in that file. It asks Claude, with web search, to check the dates and find new scholarships, then rewrites `UPDATES` and `ADDED` in `data.js` and publishes. The report is on the run's page under **Actions**.
 
 The AI only suggests. A date is published only when the quoted words are really on the official website, they give that day and year, and a second separate check agrees (`updater/rules.js`). Everything else goes in the report.
 

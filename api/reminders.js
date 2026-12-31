@@ -17,7 +17,8 @@ async function run(now = new Date(), budget = 240000) {
     for (const u of users) {
       if (Date.now() > stop) { out.unfinished = true; return out; }
       last = u.id;
-      const items = due(u.saved, now); if (!items.length) continue;
+      const items = due(u.saved.filter(id => !u.details?.plans?.[id]?.done.includes('send')), now); // Nothing for applications already sent
+      if (!items.length) continue;
       const key = JSON.stringify(items.map(x => ({ programme: x.s.id, deadline: x.s.deadline, stage: x.stage })));
       const claimed = await query('insert into sent (user_id, programme, deadline, stage) select $1, programme, deadline, stage from jsonb_to_recordset($2::jsonb) as r(programme text, deadline text, stage int) on conflict do nothing returning programme', [u.id, key]);
       const mine = items.filter(x => claimed.some(c => c.programme === x.s.id)); if (!mine.length) continue;

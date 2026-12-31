@@ -62,7 +62,7 @@
 <label class="f">Was your school taught in English?<select id="taught"><option value="1">Yes</option><option value="">No</option></select></label>
 <div class="wide upload"><div><h2>Check your courses</h2><p>Some universities want a number of credits (ECTS) in subjects like algebra or statistics. Add your transcript and we count them for you.</p></div>
 <div class="row"><label class="btn file">Upload transcript<input type="file" id="file" multiple accept=".pdf,.txt,image/*"></label><button type="button" class="btn line" id="addFirst">Type my courses</button></div>
-<p id="scan" role="status">PDF, scan or clear photos. It is read on your own device and never uploaded.</p></div>
+<p id="scan" role="status">PDF, scan or clear photos. The file is read on your own device and never uploaded.</p></div>
 <div class="wide courses" id="courses" hidden><h2>Your subjects in ECTS</h2><div id="bars"></div>
 <div class="three"><label class="f">Length of your degree<select id="span"><option value="3">3 years</option><option value="4" selected>4 years</option><option value="5">5 years</option><option value="6">6 years</option></select></label>
 <label class="f">Total credit units<input id="units" type="number" inputmode="numeric" min="0" max="400"></label></div>
@@ -100,14 +100,15 @@
 <div class="list" id="marks"></div></div></section>
 
 <section class="page" id="account" hidden><div class="two acc"><div class="panel">
-<div id="join"><h1 tabindex="-1">Sign in or create an account</h1><p>Your email is your account. It keeps your bookmarks on every device, and it is where we send your deadline reminders.</p>
+<div id="join"><h1 tabindex="-1">Sign in or create an account</h1><p>Your email is your account. It keeps your bookmarks, details and plans on every device, and it is where we send your deadline reminders.</p>
 <form id="joinForm"><label class="f">Your email address<input id="email" type="email" required autocomplete="email" placeholder="name@example.com"></label><button type="submit" class="btn" id="joinGo">Email me a sign-in link</button></form>
 <p class="soft">There is no password. Open the link we send and you are in. New here? The same link creates your account.</p>
-<p class="note" id="offline">Email sign-in is not switched on here yet. Until then, your bookmarks are kept on this device.</p></div>
+<p class="note" id="offline">Email sign-in is not switched on here yet. Until then, everything is kept on this device.</p></div>
 <div id="member"><h1 tabindex="-1">Your account</h1><p>Signed in as <strong id="who"></strong></p><label class="check"><input type="checkbox" id="mailOn"><span><b>Deadline emails</b><br>1 week before, 3 days before and on the last day</span></label>
 <div class="row"><a class="btn" href="#bookmarks">Open my bookmarks</a><button type="button" class="btn line" id="signOut">Sign out</button><button type="button" class="btn line" id="wipe">Delete my account</button></div></div>
-<p id="accMsg" role="status"></p><p class="soft small">We store your email and bookmarks so we can remind you. You can delete them at any time.</p></div>
-<aside class="dark"><div><h2>What your account does</h2><ul><li>Emails you 1 week before, 3 days before and on the last day</li><li>Keeps your bookmarks on every phone and laptop</li><li>Needs no password</li></ul></div></aside></div></section>
+<div class="note" id="other" hidden><p>This device had different details from your account. We used the ones from your account.</p><div class="row"><button type="button" class="btn" id="useOther">Use this device’s details</button><button type="button" class="btn line" id="dropOther">Keep my account’s details</button></div></div>
+<p id="accMsg" role="status"></p><p class="soft small">We store your email, bookmarks, plans and what you enter in My details, such as your grade, nationality and course list. Your transcript file is never uploaded. You can delete everything at any time.</p></div>
+<aside class="dark"><div><h2>What your account does</h2><ul><li>Emails you 1 week before, 3 days before and on the last day</li><li>Keeps your bookmarks, details and plans on every phone and laptop</li><li>Needs no password</li></ul></div></aside></div></section>
 </main>
 <footer><p id="about"></p></footer></div></div>
 <script src="data.js"></script><script src="transcript.js"></script><script src="scan.js"></script><script src="match.js"></script><script src="plan.js"></script><script src="app.js"></script>

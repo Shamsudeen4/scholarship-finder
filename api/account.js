@@ -1,11 +1,13 @@
-const { route, hash, cleanSaved, cookie, sid, currentUser, view } = require('../lib/http.js');
+const { route, hash, cleanSaved, cleanDetails, cookie, sid, currentUser, view } = require('../lib/http.js');
 const { query } = require('../lib/db.js');
 const member = f => async (req, res) => { const u = await currentUser(req); return u ? f(req, res, u) : res.status(401).json({ error: 'Please sign in again.' }); };
 module.exports = route({
   async GET(req, res) { res.status(200).json({ user: view(await currentUser(req)) }); },
   PUT: member(async (req, res, u) => {
-    const saved = Array.isArray(req.body.saved) ? cleanSaved(req.body.saved) : u.saved, remind = typeof req.body.remind === 'boolean' ? req.body.remind : u.remind;
-    const [n] = await query('update users set saved = $2, remind = $3 where id = $1 returning *', [u.id, JSON.stringify(saved), remind]);
+    // Only what was sent changes, so two requests at once cannot undo each other
+    const { saved, remind } = req.body, details = cleanDetails(req.body.details);
+    const [n] = await query('update users set saved = coalesce($2::jsonb, saved), remind = coalesce($3::boolean, remind), details = coalesce($4::jsonb, details) where id = $1 returning *',
+      [u.id, Array.isArray(saved) ? JSON.stringify(cleanSaved(saved)) : null, typeof remind === 'boolean' ? remind : null, details && JSON.stringify(details)]);
     res.status(200).json({ user: view(n) });
   }),
   // Sign out

@@ -30,6 +30,7 @@ $('about').textContent = `${PROGRAMMES.length} programmes, last checked ${CHECKE
 const inputs = [...$('form').querySelectorAll('input:not([type=file]),select')], sets = [...$('form').querySelectorAll('fieldset')];
 let saved = [], tab = 'open', touched = false, page = 'home', step = 0, find = '', picked = [], courses = [], plans = {}, allSteps = false;
 const state = () => ({ v: Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value])), saved, touched, picked, courses, plans });
+const blank = JSON.stringify(state());
 const load = d => { if (!d?.v) return; const v = d.v;
   // Details saved by the first version of this form
   if (!d.picked) { d.picked = COUNTRIES.filter((c, i) => v['c-' + i]); if (COUNTRIES.every((c, i) => v['c-' + i] !== false)) d.picked = [];
@@ -64,7 +65,7 @@ const stepHtml = (t, id, place) => { const key = `${place}-${t.key}-${t.own ? id
 function planHtml(x, plan) {
   const id = x.s.id; if (!touched || !plan) return '';
   return `<details class="plan" data-id="plan-${id}" ${opened.has('plan-' + id) ? 'open' : ''}><summary>${plan.sent ? 'Application sent' : `Application plan: ${plan.ready} of ${plan.total} done`}</summary><i class="meter" aria-hidden="true"><u style="width:${plan.sent ? 100 : plan.ready / plan.total * 100}%"></u></i>
-${plan.sent ? `<p class="soft small">Well done. Watch your email for their answer.${user?.remind ? ' Remove the bookmark if you want no more deadline emails about it.' : ''}</p>` : plan.short ? '<p class="warn small">Time is short for a test. Ask if you can send your score later.</p>' : ''}<ul class="steplist">${plan.steps.map(t => stepHtml(t, id, 'card')).join('')}</ul>${x.s.deadline ? '<p class="soft small">The dates are our suggestion. Only the deadline is fixed.</p>' : '<p class="soft small">There is no closing date yet, so start with the first step.</p>'}</details>`;
+${plan.sent ? `<p class="soft small">Well done. Watch your email for their answer.${user?.remind ? ' We will not email you about this one again.' : ''}</p>` : plan.short ? '<p class="warn small">Time is short for a test. Ask if you can send your score later.</p>' : ''}<ul class="steplist">${plan.steps.map(t => stepHtml(t, id, 'card')).join('')}</ul>${x.s.deadline ? '<p class="soft small">The dates are our suggestion. Only the deadline is fixed.</p>' : '<p class="soft small">There is no closing date yet, so start with the first step.</p>'}</details>`;
 }
 function card(x, plan) {
   const { s, days, status, checks, route } = x;
@@ -138,6 +139,7 @@ function draw() {
 
   // Account
   $('join').hidden = !!user; $('member').hidden = !user; $('offline').hidden = online;
+  $('other').hidden = !user || !read('-other');
   $('navAcc').textContent = user ? 'Account' : 'Sign in';
   $('chipN').textContent = user ? user.email.split('@')[0] : touched ? 'My details' : 'Example student';
   $('face').innerHTML = user ? esc(user.email[0].toUpperCase()) : icon('account');
@@ -189,7 +191,7 @@ function toStep(n) {
   $('steps').innerHTML = STEPS.map((t, i) => `<button type="button" data-step="${i}" class="${i < step ? 'done' : ''}" ${i === step ? 'aria-current="step"' : ''}>${t}</button>`).join('');
   $('back').hidden = !step; $('fwd').textContent = step === 3 ? 'See my matches' : 'Next';
 }
-const pick = l => { picked = [...l]; store(); draw(); };
+const pick = l => { picked = [...l]; store(); push(); draw(); };
 
 // Places: one part of the world open at a time
 let openPlace = '', placesNow = '';
@@ -223,7 +225,7 @@ $('rows').addEventListener('input', e => { e.stopPropagation(); const { i, k } =
   // Typing a name picks the subject, until the student picks one
   if (k === 'subject') c.set = true; if (k === 'title' && !c.set) { c.subject = subjectOf(v, c.code); e.target.nextElementSibling.value = c.subject; } change(); });
 $('rows').addEventListener('click', e => { const i = e.target.dataset.drop; if (i === undefined) return; courses.splice(i, 1); listCourses(); change(); ($('rows').children[Math.min(i, courses.length - 1)]?.querySelector('button') || $('addFirst')).focus(); });
-const change = () => { touched = true; store(); draw(); };
+const change = () => { touched = true; store(); push(); draw(); };
 $('form').addEventListener('input', e => { if (e.target.id === 'file') return;
   if (e.target.id === 'scale' && $('scale').value) [$('best').value, $('pass').value] = $('scale').value.split(',');
   if (/^t-/.test(e.target.id) && e.target.checked) { change(); return $({ 't-ielts': 'ielts', 't-toefl': 'toefl', 't-gre': 'greS' }[e.target.id]).focus(); }
@@ -254,7 +256,7 @@ $('bookmarks').addEventListener('change', e => { const { stepKey: k, of } = e.ta
   const list = e.target.closest('ul'), at = [...list.querySelectorAll('[data-step-key]')].indexOf(e.target), id = e.target.id;
   if (of) { const o = plans[of] ||= { from: TODAY(), done: [] }; o.done = on ? [...new Set([...o.done, k])] : o.done.filter(x => x !== k); }
   else $(k === 'gre' ? 't-gre' : 'd-' + k).checked = on;
-  store(); draw();
+  store(); push(); draw();
   const left = $('todoL').querySelectorAll('[data-step-key]'); ($(id) || left[Math.min(at, left.length - 1)] || $('todoH')).focus({ preventScroll: true }); });
 $('todoAll').onclick = () => { allSteps = !allSteps; draw(); };
 // Bookmarks and single programmes can be for another level or course than the student's own
@@ -270,18 +272,39 @@ async function api(method, path, body) {
   if (!r.ok || !d) throw Object.assign(new Error(d?.error || 'Something went wrong. Please try again.'), { status: r.status });
   return d;
 }
-const lost = e => { if (e.status === 401) { user = null; note('Please sign in again to keep your bookmarks saved.'); draw(); } };
+const lost = e => { if (e.status === 401) { user = null; note('Please sign in again to keep your changes saved.'); draw(); } };
 let queue = Promise.resolve();
-const save = () => { clearTimeout(timer); timer = null; const sent = saved.join(); return queue = queue.then(() => api('PUT', 'account', { saved })).then(() => { if (saved.join() === sent) flag(false); }, lost); };
-const push = () => { if (!user) return; flag(true); clearTimeout(timer); timer = setTimeout(save, 400); };
+const read = k => { try { return JSON.parse(localStorage.getItem(KEY + k)); } catch { return null; } }, write = (k, x) => { try { x ? localStorage.setItem(KEY + k, JSON.stringify(x)) : localStorage.removeItem(KEY + k); } catch {} };
+// Whose details are on this device, so the next person who signs in here never gets them
+const owner = () => read('-owner');
+const mine = () => { const { saved, ...details } = state(); return { saved, details }; };
+let edits = 0;
+const save = () => { clearTimeout(timer); timer = null; return queue = queue.then(() => { const n = edits; return api('PUT', 'account', mine()).then(() => { if (edits === n) flag(false); }); }).catch(lost); };
+const push = () => { edits++; if (user || owner()) flag(true); if (!user) return; clearTimeout(timer); timer = setTimeout(save, 600); };
 addEventListener('pagehide', () => { if (timer) save(); });
-const welcome = u => { user = u; const mix = [...new Set([...u.saved, ...saved])]; if (unsent()) { saved = mix; push(); } else saved = u.saved; planned(); store(); };
+const show = d => { load(JSON.parse(JSON.stringify(d))); listCourses(); };
+const same = (a, b) => { const f = d => JSON.stringify([Object.entries(d.v).sort(), [...d.picked].sort(), d.courses.map(c => [c.code, c.title, c.units, c.subject])]); return f(a) === f(b); };
+// The account's copy is used, unless this device has changes that were not sent yet
+function welcome(u) {
+  const who = owner(), here = mine().details, there = u.details; user = u;
+  if (who && who !== u.email) { flag(false); write('-other'); show({ ...JSON.parse(blank), ...there, saved: u.saved }); }
+  else if (who && unsent()) { saved = [...new Set([...u.saved, ...saved])]; plans = { ...there?.plans, ...plans }; push(); }
+  else if (there) { const first = !who; if (first && here.touched && there.touched && !same(here, there)) write('-other', here);
+    const keep = first && here.touched && !there.touched; show({ ...(keep ? here : there), saved: u.saved, plans: { ...(first && here.plans), ...there.plans } }); if (first) push(); }
+  else { saved = who ? u.saved : [...new Set([...u.saved, ...saved])]; push(); }
+  write('-owner', u.email); planned(); store();
+}
+// Changes made on another device show up when the student comes back to this tab
+document.addEventListener('visibilitychange', async () => { if (document.hidden || !user) return; if (unsent()) return save(); const n = edits;
+  try { const d = await api('GET', 'account'); if (n !== edits) return; if (d.user) welcome(d.user); else user = null; draw(); } catch {} });
+$('useOther').onclick = () => { const o = read('-other'); if (o) { show({ ...o, saved, plans }); store(); push(); } write('-other'); note('Your account now has the details from this device.'); draw(); };
+$('dropOther').onclick = () => { write('-other'); note('Kept the details from your account.'); draw(); };
 async function connect() {
   if (window.claude || !location.protocol.startsWith('http')) return;
   const link = /^#login-([\w-]{43})$/.exec(location.hash);
   if (link) { history.replaceState(null, '', location.pathname + '#account'); go('account', true); }
   try {
-    if (link) try { const d = await api('POST', 'verify', { token: link[1], saved }); flag(false); welcome(d.user); note(d.user.remind ? 'You are signed in and email reminders are on.' : 'You are signed in. Email reminders are off.'); } catch (e) { note(e.message); }
+    if (link) try { const d = await api('POST', 'verify', { token: link[1], saved: owner() ? [] : saved }); welcome(d.user); note(d.user.remind ? 'You are signed in and email reminders are on.' : 'You are signed in. Email reminders are off.'); } catch (e) { note(e.message); }
     if (!user) { const d = await api('GET', 'account'); if (d.user) welcome(d.user); }
     online = true;
   } catch { online = false; }
@@ -290,13 +313,13 @@ async function connect() {
 // The emailed link can open in a tab that is already on this page
 addEventListener('hashchange', () => { if (location.hash.startsWith('#login-')) connect(); });
 $('joinForm').addEventListener('submit', async e => { e.preventDefault(); if (!online) return note('No email was sent, because email sign-in is not switched on here yet.'); $('joinGo').disabled = true; note('Sending…');
-  try { await api('POST', 'login', { email: $('email').value, saved }); note('Check your email and open the link. If it is not there, look in spam.'); } catch (x) { note(x.message); }
+  try { await api('POST', 'login', { email: $('email').value, saved: owner() && owner() !== $('email').value.trim().toLowerCase() ? [] : saved }); note('Check your email and open the link. If it is not there, look in spam.'); } catch (x) { note(x.message); }
   $('joinGo').disabled = false; });
 $('mailOn').onchange = async () => { try { user = (await api('PUT', 'account', { remind: $('mailOn').checked })).user; note(user.remind ? 'Email reminders are on.' : 'Email reminders are off.'); } catch (x) { note(x.message); lost(x); } draw(); };
-$('signOut').onclick = async () => { try { if (unsent()) await save(); await api('POST', 'account'); user = null; saved = []; flag(false); store(); note('Signed out. Your bookmarks are safe in your account.'); } catch (x) { note(x.message); } draw(); };
+$('signOut').onclick = async () => { try { if (unsent()) { await save(); if (unsent()) throw new Error('Your last changes are not saved yet, so you are still signed in. Check your internet and try again.'); } await api('POST', 'account'); user = null; flag(false); write('-owner'); write('-other'); show(JSON.parse(blank)); store(); note('Signed out. Your bookmarks, details and plans are safe in your account, and removed from this device.'); } catch (x) { note(x.message); } draw(); };
 let sure = false;
-$('wipe').onclick = async () => { if (!sure) { sure = true; $('wipe').textContent = 'Yes, delete it'; return note('This deletes your email and saved bookmarks from our server. Tap again to confirm.'); }
-  try { clearTimeout(timer); timer = null; await api('DELETE', 'account'); user = null; flag(false); note('Your account is deleted. Bookmarks on this device stay here.'); } catch (x) { note(x.message); }
+$('wipe').onclick = async () => { if (!sure) { sure = true; $('wipe').textContent = 'Yes, delete it'; return note('This deletes your email, bookmarks, details and plans from our server. Tap again to confirm.'); }
+  try { clearTimeout(timer); timer = null; await api('DELETE', 'account'); user = null; flag(false); write('-owner'); write('-other'); note('Your account is deleted. What is on this device stays here.'); } catch (x) { note(x.message); }
   sure = false; $('wipe').textContent = 'Delete my account'; draw(); };
 
 // Reminders: a calendar file, so the phone's own calendar rings even when this site is closed

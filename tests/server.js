@@ -37,6 +37,15 @@ const at = (y, m, d) => new Date(Date.UTC(y, m - 1, d, 7));
   assert.deepEqual((await call('PUT', 'account', { saved: ['em-ediss', 'em-maia', 'cw-shared', '<x>'] }, ada)).d.user.saved, ['em-ediss', 'em-maia', 'cw-shared']);
   assert.equal((await call('GET', 'account', null, ada)).d.user.saved.length, 3);
 
+  // Details and plans: only known fields are kept, and other updates leave them alone
+  const det = { v: { nat: 'Kenya', grade: '4.1', 't-ielts': true, __proto__x: 1, bad: { a: 1 }, long: 'x'.repeat(500) }, touched: true, picked: ['Germany', 5], courses: [{ code: 'CSC1', title: 'Maths \u0000<b>', units: 3, subject: 'maths', extra: 1 }, null], plans: { 'em-maia': { from: '2027-01-01', done: ['send', 'hack'] }, nope: { from: '2027-01-01', done: [] }, 'cw-shared': { from: 'x' } }, junk: 1 };
+  assert.equal((await call('PUT', 'account', { details: det })).s, 401);
+  const kept = (await call('PUT', 'account', { details: det }, ada)).d.user; assert.equal(kept.saved.length, 3);
+  assert.deepEqual(kept.details, { v: { nat: 'Kenya', grade: '4.1', 't-ielts': true, long: 'x'.repeat(60) }, touched: true, picked: ['Germany'], courses: [{ code: 'CSC1', title: 'Maths <b>', units: 3, subject: 'maths' }, { code: '', title: '', units: null, subject: 'other' }], plans: { 'em-maia': { from: '2027-01-01', done: ['send'] } } });
+  for (const bad of ['x', [], null, 5]) assert.deepEqual((await call('PUT', 'account', { details: bad }, ada)).d.user.details, kept.details);
+  assert.deepEqual((await call('GET', 'account', null, ada)).d.user.details, kept.details);
+  await Promise.all([call('PUT', 'account', { saved: ['em-ediss', 'em-maia', 'cw-shared'] }, ada), call('PUT', 'account', { remind: true }, ada)]); assert.deepEqual((await call('GET', 'account', null, ada)).d.user.details, kept.details);
+
   // Which reminder is due (EDISS closes 12 January, KAUST 3 January then 21 March)
   const st = (id, d) => due([id], d).map(x => x.stage + ':' + x.days).join();
   assert.deepEqual([4, 5, 8, 9, 11, 12, 13].map(d => st('em-ediss', at(2027, 1, d))), ['', '7:7', '7:4', '3:3', '3:1', '0:0', '']);
@@ -51,6 +60,10 @@ const at = (y, m, d) => new Date(Date.UTC(y, m - 1, d, 7));
   assert.equal(await n(2027, 1, 6), 0); refuse = true; const bad = await run(at(2027, 1, 9)); assert.deepEqual([bad.sent, bad.failed], [0, 1]); refuse = false;
   assert.equal(await n(2027, 1, 10), 1, 'failed email is retried'); assert.match(mails[1].text, /2 days left/);
   assert.equal(await n(2027, 1, 11), 0); assert.equal(await n(2027, 1, 12), 1); assert.match(mails[2].text, /closes today/); assert.equal(await n(2027, 1, 13), 0);
+
+  // An application that was sent gets no reminder
+  const plan = done => call('PUT', 'account', { details: { ...det, plans: { 'em-ediss': { from: '2026-12-31', done } } } }, ada);
+  await query('delete from sent'); await plan(['send']); assert.equal(await n(2027, 1, 5), 0); await plan([]); assert.equal(await n(2027, 1, 5), 1); mails.pop();
 
   // Stop the emails. Opening the link alone changes nothing, and signing in again does not restart them
   const off = /api\/(unsubscribe\?u=[\w-]{43})/.exec(mails[0].text)[1];

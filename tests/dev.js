@@ -1,7 +1,7 @@
 // Local server that behaves like Vercel for this project: static files plus api/*.js
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), TYPES = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml', '.mjs':'text/javascript', '.gz':'application/gzip', '.txt':'text/plain' };
-const FILES = ['index.html', 'style.css', 'data.js', 'transcript.js', 'scan.js', 'match.js', 'plan.js', 'app.js', ...['vendor', 'vendor/ocr'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.includes('.')).map(f => d + '/' + f)), ...fs.readdirSync(path.join(ROOT, 'flags')).map(f => 'flags/' + f)];
+const FILES = ['index.html', 'style.css', 'data.js', 'transcript.js', 'scan.js', 'match.js', 'plan.js', 'tracker.js', 'app.js', ...['vendor', 'vendor/ocr'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.includes('.')).map(f => d + '/' + f)), ...fs.readdirSync(path.join(ROOT, 'flags')).map(f => 'flags/' + f)];
 const serve = port => new Promise(ok => { const s = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'), api = /^\/api\/(\w+)$/.exec(u.pathname);
   if (!api) { const f = u.pathname.slice(1) || 'index.html'; if (!FILES.includes(f)) { res.statusCode = 404; return res.end('Not found'); } res.setHeader('Content-Type', TYPES[path.extname(f)]); return res.end(fs.readFileSync(path.join(ROOT, f))); }

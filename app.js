@@ -28,7 +28,7 @@ $('nat').value = $('studied').value = 'Bangladesh';
 $('about').textContent = `${PROGRAMMES.length} programmes, last checked ${CHECKED}. Rules and dates change, so confirm on the official page before you apply or pay any fee.`;
 
 const inputs = [...$('form').querySelectorAll('input:not([type=file]),select')], sets = [...$('form').querySelectorAll('fieldset')];
-let saved = [], tab = 'open', touched = false, page = 'home', step = 0, find = '', picked = [], courses = [], plans = {}, allSteps = false;
+let saved = [], tab = 'open', touched = false, page = 'home', step = 0, find = '', picked = [], courses = [], plans = {}, allSteps = false, bTab = 'todo';
 const state = () => ({ v: Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value])), saved, touched, picked, courses, plans });
 const blank = JSON.stringify(state());
 const load = d => { if (!d?.v) return; const v = d.v;
@@ -59,13 +59,35 @@ const strip = checks => `<span class="strip" aria-hidden="true">${['ok', 'ask', 
 // The plan starts on the day of the bookmark, so its dates do not move every day
 const TODAY = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; };
 const planned = () => { let n = 0; for (const id of saved) if (!plans[id]) { plans[id] = { from: TODAY(), done: [] }; n++; } if (n) store(); };
+// Applied: kept in the plan, so it syncs with the account and stops the reminder emails
+const applied = id => saved.includes(id) && !!plans[id]?.done.includes('send');
+function setApplied(id, on) {
+  const o = plans[id] ||= { from: TODAY(), done: [] }, rest = o.done.filter(k => k !== 'send');
+  if (on) { if (!saved.includes(id)) saved = [...saved, id]; plans[id] = { ...o, done: [...rest, 'send'], applied: TODAY(), result: 'waiting' }; }
+  else plans[id] = { from: o.from, done: rest };
+  store(); push(); draw();
+}
+let toastT;
+const toast = html => { clearTimeout(toastT); $('toast').innerHTML = html; if (html) toastT = setTimeout(() => { if (!$('toast').contains(document.activeElement)) $('toast').innerHTML = ''; }, 12000); };
+function iApplied(id) {
+  const had = saved.includes(id), s = PROGRAMMES.find(x => x.id === id); setApplied(id, true); if (page === 'matches' && find) { find = ''; draw(); }
+  toast(`<span>${esc(s.name)} moved to Applied.</span><div><button type="button" data-undo="${id}" data-had="${had}">Undo</button><button type="button" data-applied="1">See it</button></div>`);
+  $(page === 'bookmarks' ? 'bHead' : 'head').focus({ preventScroll: true });
+}
+const LOOK = { waiting: 'ask', interview: 'ask', accepted: 'ready', rejected: 'no' };
+function appliedCard({ s }) {
+  const o = plans[s.id], r = o.result || 'waiting';
+  return `<article id="p-${s.id}" class="sent">${flagOf(s)}<div><p class="tag ${LOOK[r]}">${RESULTS[r]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p></div>
+<div class="when">${o.applied ? `<span>Applied</span><b>${day(o.applied)}</b>` : '<b>Applied</b>'}</div>
+<div class="act"><label class="f">What happened?<select id="r-${s.id}" data-result="${s.id}">${Object.entries(RESULTS).map(([k, t]) => `<option value="${k}" ${k === r ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="f">Date you applied<input type="date" id="a-${s.id}" data-when="${s.id}" min="2020-01-01" max="${TODAY()}" value="${o.applied || ''}"></label><a href="${esc(s.url)}" target="_blank" rel="noopener">Official page</a><button type="button" data-unapply="${s.id}">I have not applied yet</button></div></article>`;
+}
 const byText = t => t.done ? '' : t.late ? '<span class="by hot">Do it now</span>' : t.by ? `<span class="by ${urge(daysLeft(t.by))}">${t.by === TODAY() ? 'Today' : 'By ' + day(t.by).slice(0, daysLeft(t.by) < 300 ? -5 : undefined)}</span>` : '';
 const stepHtml = (t, id, place) => { const key = `${place}-${t.key}-${t.own ? id : ''}`, names = place === 'todo' ? t.names.map(s => t.names.length > 1 ? s.name : `${s.name}, ${s.uni}`) : [], test = t.key === 'test';
   return `<li class="${t.done ? 'done' : ''}">${test ? `<i class="dot" aria-hidden="true"></i>` : `<input type="checkbox" id="${key}" data-step-key="${t.key}" data-of="${t.own ? id : ''}" ${t.done ? 'checked' : ''}>`}<div><${test ? 'b' : `label for="${key}"`}>${esc(t.title)}</${test ? 'b' : 'label'}>${names.length ? `<small>For ${esc(names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and '))}</small>` : ''}${t.done ? '' : `${t.hint ? `<small>${esc(t.hint)}</small>` : ''}${test ? '<a href="#profile" data-scores="1">Add my score</a>' : ''}${t.list ? place === 'todo' ? `<a href="#p-${id}" data-plan-of="${id}">See what to check</a>` : `<ul>${t.list.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}`}</div>${byText(t)}</li>`; };
 function planHtml(x, plan) {
   const id = x.s.id; if (!touched || !plan) return '';
-  return `<details class="plan" data-id="plan-${id}" ${opened.has('plan-' + id) ? 'open' : ''}><summary>${plan.sent ? 'Application sent' : `Application plan: ${plan.ready} of ${plan.total} done`}</summary><i class="meter" aria-hidden="true"><u style="width:${plan.sent ? 100 : plan.ready / plan.total * 100}%"></u></i>
-${plan.sent ? `<p class="soft small">Well done. Watch your email for their answer.${user?.remind ? ' We will not email you about this one again.' : ''}</p>` : plan.short ? '<p class="warn small">Time is short for a test. Ask if you can send your score later.</p>' : ''}<ul class="steplist">${plan.steps.map(t => stepHtml(t, id, 'card')).join('')}</ul>${x.s.deadline ? '<p class="soft small">The dates are our suggestion. Only the deadline is fixed.</p>' : '<p class="soft small">There is no closing date yet, so start with the first step.</p>'}</details>`;
+  return `<details class="plan" data-id="plan-${id}" ${opened.has('plan-' + id) ? 'open' : ''}><summary>Application plan: ${plan.ready} of ${plan.total} done</summary><i class="meter" aria-hidden="true"><u style="width:${plan.ready / plan.total * 100}%"></u></i>
+${plan.short ? '<p class="warn small">Time is short for a test. Ask if you can send your score later.</p>' : ''}<ul class="steplist">${plan.steps.map(t => stepHtml(t, id, 'card')).join('')}</ul>${x.s.deadline ? '<p class="soft small">The dates are our suggestion. Only the deadline is fixed.</p>' : '<p class="soft small">There is no closing date yet, so start with the first step.</p>'}</details>`;
 }
 function card(x, plan) {
   const { s, days, status, checks, route } = x;
@@ -76,7 +98,7 @@ function card(x, plan) {
   const why = open.find(c => c.state === (status === 'no' ? 'no' : 'fix'));
   return `<article id="p-${s.id}">${flagOf(s)}<div><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${ROUTES[route]}</p>${why ? `<p class="why ${why.state}">${esc(why.text)}</p>` : ''}${strip(checks)}</div>
 <div class="when">${days === null ? `<b class="${s.later ? '' : 'live'}">${s.later ? 'Opens later' : 'Open now'}</b>` : `${days > 0 ? `<p class="num ${urge(days)}">${days}</p>` : ''}<span class="${urge(days)}">${left(days)}</span><span>${day(s.deadline)}</span>`}</div>
-<div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button><a class="${canApply ? 'btn' : ''}" href="${esc(s.url)}" target="_blank" rel="noopener">${canApply ? 'Apply on official site' : 'Official page'}</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink({ s, days }))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}</div>
+<div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button>${s.later || wait > 0 ? '' : `<button type="button" data-apply="${s.id}" aria-label="I applied: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>I applied</button>`}<a class="${canApply ? 'btn' : ''}" href="${esc(s.url)}" target="_blank" rel="noopener">${canApply ? 'Apply on official site' : 'Official page'}</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink({ s, days }))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}</div>
 ${page === 'bookmarks' ? planHtml(x, plan) : ''}<details data-id="${s.id}" ${opened.has(s.id) ? 'open' : ''}><summary>Rules: ${sum}</summary><ul>${[...open, ...ok].map(item).join('')}</ul><p class="soft small">${esc([wait > 0 ? `Opens ${day(s.opens)}.` : '', s.later, s.dateNote, ...(s.notes || []), s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' '))}</p></details></article>`;
 }
 
@@ -92,7 +114,7 @@ function draw() {
   // Matches
   $('place').value = !picked.length ? 'all' : Object.keys(REGIONS).find(c => picked.length === CONTINENTS[c].length && CONTINENTS[c].every(x => picked.includes(x))) || 'own';
   $('place').lastElementChild.hidden = $('place').value !== 'own';
-  let all = search(PROGRAMMES, p);
+  let all = search(PROGRAMMES, p).filter(x => !applied(x.s.id));
   const count = (l, k) => l.filter(x => !x.later && x.status === k).length, live = count(all, 'ready') + count(all, 'ask');
   $('view').innerHTML = p.countries.filter(c => FLAGS[c]).map(c => img(FLAGS[c])).join('');
   $('liveN').textContent = live; $('liveT').textContent = `${live === 1 ? 'scholarship or course you' : 'scholarships and courses you'} can apply to, or likely can`;
@@ -111,8 +133,9 @@ function draw() {
   // A search opens the tab that holds its results
   if (q && !find && !T[tab][1]) tab = Object.keys(T).find(k => T[k][1]) || tab;
   $('tabs').innerHTML = Object.entries(T).map(([k, [t, c]]) => `<button type="button" id="tab-${k}" data-tab="${k}" aria-pressed="${k === tab}">${t} <span>${c}</span></button>`).join('');
+  const got = q ? PROGRAMMES.filter(s => applied(s.id) && (s.name + s.uni + s.country + s.region).toLowerCase().includes(q)) : [];
   const show = tab === 'later' ? later : all.filter(x => tab === 'open' ? ['ready', 'ask'].includes(x.status) : x.status === tab);
-  $('list').innerHTML = page !== 'matches' ? '' : show.map(x => card(x)).join('') || `<div class="empty"><p>${q ? `Nothing found for “${esc($('q').value.trim())}” with your level, course and places.` : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more places, or look under “Something missing”.'}</p>${q && $('place').value === 'all' ? '<button type="button" class="btn" data-go="clear">Clear the search</button>' : '<button type="button" class="btn" data-go="all">Search everywhere</button>'}</div>`;
+  $('list').innerHTML = page !== 'matches' ? '' : show.map(x => card(x)).join('') || `<div class="empty"><p>${q && got.length ? `You already applied to ${esc(got[0].name)}. It is under Bookmarks, in Applied.` : q ? `Nothing found for “${esc($('q').value.trim())}” with your level, course and places.` : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more places, or look under “Something missing”.'}</p>${q && $('place').value === 'all' ? '<button type="button" class="btn" data-go="clear">Clear the search</button>' : '<button type="button" class="btn" data-go="all">Search everywhere</button>'}</div>`;
   $('foot').textContent = `${PROGRAMMES.length} programmes in the database, last checked ${CHECKED}.`;
 
   // One programme opened from the home page
@@ -120,20 +143,23 @@ function draw() {
   if (find) { const x = fit(bookmarks(PROGRAMMES, [find], p)[0], p); $('head').textContent = 'Closing soon'; $('sub').textContent = touched ? 'Checked against your details.' : 'Checked against an example student. Enter your details to see where you stand.'; $('list').innerHTML = card(x); }
 
   // Bookmarks
-  const marks = bookmarks(PROGRAMMES, saved, p).map(x => fit(x, p)), plan = new Map(marks.map(x => [x, touched ? makePlan(x, p, plans[x.s.id], TODAY()) : null])), sent = x => !!plan.get(x)?.sent,
-    dated = marks.filter(x => x.days !== null && x.days >= 0 && !sent(x)), soon = dated.filter(x => x.days < 7);
+  const every = bookmarks(PROGRAMMES, saved, p).map(x => fit(x, p)), marks = every.filter(x => !applied(x.s.id)), gone = every.filter(x => applied(x.s.id)).sort((a, b) => (plans[b.s.id].applied || '').localeCompare(plans[a.s.id].applied || '')), ap = bTab === 'applied', plan = new Map(marks.map(x => [x, touched ? makePlan(x, p, plans[x.s.id], TODAY()) : null])),
+    dated = marks.filter(x => x.days !== null && x.days >= 0), soon = dated.filter(x => x.days < 7);
   $('navCount').hidden = !marks.length; $('navCount').textContent = marks.length;
-  $('bHead').textContent = marks.length ? `${marks.length} ${marks.length === 1 ? 'bookmark' : 'bookmarks'}` : 'My bookmarks';
-  $('bSub').textContent = dated.length ? `Next deadline: ${dated[0].s.name}, ${dated[0].days === 0 ? 'today' : dated[0].days === 1 ? 'tomorrow' : `in ${dated[0].days} days`}.` : 'Keep the scholarships you like here, nearest deadline first.';
+  $('bHead').textContent = ap ? gone.length ? `${gone.length} ${gone.length === 1 ? 'application' : 'applications'} sent` : 'Applied' : marks.length ? `${marks.length} ${marks.length === 1 ? 'bookmark' : 'bookmarks'}` : 'My bookmarks';
+  $('bTabs').hidden = !every.length; $('bTabs').innerHTML = [['todo', 'To apply', marks.length], ['applied', 'Applied', gone.length]].map(([k, t, c]) => `<button type="button" id="b-${k}" data-btab="${k}" aria-pressed="${k === bTab}">${t} <span>${c}</span></button>`).join('');
+  $('xlsx').hidden = !every.length; $('todoPart').hidden = ap;
+  const tally = Object.entries(RESULTS).map(([k, t]) => [gone.filter(x => (plans[x.s.id].result || 'waiting') === k).length, t.toLowerCase()]).filter(([c]) => c).map(([c, t]) => `${c} ${t}`).join(', ');
+  $('bSub').textContent = ap ? tally ? tally[0].toUpperCase() + tally.slice(1) + '.' : 'Scholarships you have applied to are kept here.' : dated.length ? `Next deadline: ${dated[0].s.name}, ${dated[0].days === 0 ? 'today' : dated[0].days === 1 ? 'tomorrow' : `in ${dated[0].days} days`}.` : 'Keep the scholarships you like here, nearest deadline first.';
   $('soon').hidden = !soon.length;
   $('soon').innerHTML = `<strong>Apply now. ${soon.length} of your bookmarks ${soon.length === 1 ? 'closes' : 'close'} in less than 7 days.</strong><ul>${soon.map(x => `<li><a href="${esc(x.s.url)}" target="_blank" rel="noopener">${esc(x.s.name)}</a>, ${esc(x.s.uni)}: ${x.days ? x.days + ' ' + left(x.days) : 'closes today'}</li>`).join('')}</ul>`;
   $('remind').hidden = !dated.length;
   $('remindText').textContent = `Get reminded 1 week before, 3 days before and on the last day for ${dated.length === 1 ? 'your bookmark' : `all ${dated.length} bookmarks`} with a date.`;
   $('mailMe').textContent = !user ? 'Email me reminders' : user.remind ? 'Email reminders are on' : 'Turn on email reminders';
-  $('marks').innerHTML = page !== 'bookmarks' ? '' : marks.map(x => card(x, plan.get(x))).join('') || '<div class="empty"><p>No bookmarks yet. Tap “Bookmark” on any scholarship and it shows here with the days left.</p><a class="btn" href="#matches">Find scholarships</a></div>';
-  const steps = nextSteps(marks.map(x => ({ x, plan: plan.get(x) }))), some = steps.slice(0, allSteps ? 99 : 5), away = marks.filter(sent).length;
-  $('todo').hidden = !marks.length || (touched && !steps.length && !away);
-  $('todoT').innerHTML = !touched ? 'Add your details and we make a step-by-step plan for each bookmark. <a href="#profile">Add my details</a>' : steps.length ? `${steps.length} ${steps.length === 1 ? 'step' : 'steps'} left. A paper you tick here counts for every scholarship.` : 'Nothing left to do. Every application you can send is sent.';
+  $('marks').innerHTML = page !== 'bookmarks' ? '' : ap ? gone.map(appliedCard).join('') || '<div class="empty"><p>Nothing here yet. When you have sent an application, tap “I applied” on that scholarship.</p></div>' : marks.map(x => card(x, plan.get(x))).join('') || (gone.length ? '<div class="empty"><p>You have applied to everything you bookmarked. Well done.</p><a class="btn" href="#matches">Find more scholarships</a></div>' : '') || '<div class="empty"><p>No bookmarks yet. Tap “Bookmark” on any scholarship and it shows here with the days left.</p><a class="btn" href="#matches">Find scholarships</a></div>';
+  const steps = nextSteps(marks.map(x => ({ x, plan: plan.get(x) }))), some = steps.slice(0, allSteps ? 99 : 5);
+  $('todo').hidden = !marks.length || (touched && !steps.length);
+  $('todoT').innerHTML = !touched ? 'Add your details and we make a step-by-step plan for each bookmark. <a href="#profile">Add my details</a>' : steps.length ? `${steps.length} ${steps.length === 1 ? 'step' : 'steps'} left. A paper you tick here counts for every scholarship.` : '';
   $('todoL').innerHTML = some.map(t => stepHtml(t, t.id, 'todo')).join(''); $('todoAll').hidden = steps.length < 6; $('todoAll').textContent = allSteps ? 'Show fewer steps' : `Show all ${steps.length} steps`;
   timeline(dated);
 
@@ -157,17 +183,19 @@ function timeline(show) {
   $('time').innerHTML = months + show.map(x => { const b = Math.round(x.days / end * 30), k = used[b] = (used[b] ?? -1) + 1; return `<button type="button" class="${x.status}" data-to="p-${x.s.id}" style="left:${x.days / end * 100}%;bottom:${7 + k * 20}px" title="${esc(x.s.name)}" aria-label="${esc(x.s.name)}, ${x.days} ${left(x.days)}"></button>`; }).join('');
   $('time').style.height = 26 + 20 * Math.max(1, ...Object.values(used).map(v => v + 1)) + 'px';
 }
-const NEXT = PROGRAMMES.map(s => current(s)).filter(s => s.deadline && !s.later && daysLeft(s.deadline) >= 0).sort((a, b) => a.deadline.localeCompare(b.deadline)).slice(0, 5);
-let slide = 0;
+const NEXT = PROGRAMMES.map(s => current(s)).filter(s => s.deadline && !s.later && daysLeft(s.deadline) >= 0).sort((a, b) => a.deadline.localeCompare(b.deadline));
+let slide = 0, upNext = [];
 function turn() {
-  const s = NEXT[slide], d = s && daysLeft(s.deadline);
-  $('slide').innerHTML = s ? `<div><h2>${esc(s.name)}</h2><p>${esc(where(s))}</p><button type="button" class="btn" data-find="${s.id}">View details</button></div><div class="days">${flagOf(s)}<p class="${urge(d)}"><b>${d || 'Today'}</b>${d ? left(d) : 'last day'}</p></div>` : '<div><h2>No dated deadlines right now</h2></div>';
+  upNext = NEXT.filter(s => !applied(s.id)).slice(0, 5); slide = Math.min(slide, Math.max(0, upNext.length - 1)); $('more').hidden = upNext.length < 2;
+  const s = upNext[slide], d = s && daysLeft(s.deadline);
+  const html = s ? `<div><h2>${esc(s.name)}</h2><p>${esc(where(s))}</p><button type="button" class="btn" data-find="${s.id}">View details</button></div><div class="days">${flagOf(s)}<p class="${urge(d)}"><b>${d || 'Today'}</b>${d ? left(d) : 'last day'}</p></div>` : '<div><h2>No dated deadlines right now</h2></div>';
+  if (turn.now !== html) $('slide').innerHTML = turn.now = html; // Read aloud only when it changes
 }
-$('more').onclick = () => { slide = (slide + 1) % NEXT.length; turn(); };
-$('more').hidden = NEXT.length < 2; turn();
+$('more').onclick = () => { slide = (slide + 1) % upNext.length; turn(); };
 const due = x => x.days === null ? 'Open now' : x.days ? `${x.days} ${left(x.days)}` : 'Closes today';
 function home(all, live, p) {
   const open = all.filter(x => !x.later && ['ready', 'ask'].includes(x.status)), top = [...open].sort((a, b) => (a.status === 'ask') - (b.status === 'ask') || !a.s.funded - !b.s.funded).slice(0, 3);
+  turn();
   $('heroB').textContent = touched ? 'Update my details' : 'Enter my details';
   $('mineH').textContent = touched ? `Your matches (${live})` : `Matches for an example student (${live})`;
   $('mine').innerHTML = top.map(x => `<button type="button" data-find="${x.s.id}"><span class="tag ${x.status}">${NAMES[x.status]}</span><h3>${esc(x.s.name)}</h3><b>${esc(x.s.money)}</b>${strip(x.checks)}<span class="uni">${flagOf(x.s)}<span>${esc(x.s.uni)}<em class="${urge(x.days)}">${due(x)}</em></span></span></button>`).join('') || '<p class="panel">No matches yet. Add more places in My details.</p>';
@@ -183,7 +211,7 @@ function go(to, keep) {
   for (const id of PAGES) $(id).hidden = id !== page;
   document.querySelectorAll('nav a').forEach(a => a.hash === '#' + page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (!keep) try { history.pushState(null, '', '#' + page); } catch {}
-  find = ''; draw(); scrollTo(0, 0);
+  find = ''; if (page !== 'bookmarks') bTab = 'todo'; $('xlsxMsg').textContent = ''; toast(''); draw(); scrollTo(0, 0);
 }
 const focusPage = () => $(page).querySelector('div:not([hidden]) > h1, h1')?.focus({ preventScroll: true });
 function toStep(n) {
@@ -239,9 +267,14 @@ for (const id of ['region', 'fund', 'noielts']) $(id).addEventListener('input', 
 $('q').addEventListener('input', () => { if (page !== 'matches') go('matches'); find = ''; draw(); });
 document.addEventListener('toggle', e => { const id = e.target.dataset?.id; if (id) e.target.open ? opened.add(id) : opened.delete(id); }, true);
 document.addEventListener('click', e => {
-  const t = e.target.closest('a[href^="#"],[data-go],[data-tab],[data-save],[data-step],[data-to],[data-find],[data-place],[data-plan-of],[data-scores]'); if (!t) return;
+  const t = e.target.closest('a[href^="#"],[data-go],[data-tab],[data-save],[data-step],[data-to],[data-find],[data-place],[data-plan-of],[data-scores],[data-apply],[data-unapply],[data-undo],[data-applied],[data-btab]'); if (!t) return;
   const d = t.dataset;
-  if (d.planOf) { e.preventDefault(); opened.add('plan-' + d.planOf); draw(); const c = $('p-' + d.planOf); c.scrollIntoView({ block: 'start' }); c.querySelector('.plan summary').focus({ preventScroll: true }); }
+  if (d.apply) iApplied(d.apply);
+  else if (d.unapply) { setApplied(d.unapply, false); toast('<span>Moved back to To apply.</span>'); $('bHead').focus({ preventScroll: true }); }
+  else if (d.undo) { setApplied(d.undo, false); if (d.had === 'false') { saved = saved.filter(x => x !== d.undo); store(); push(); draw(); } toast(''); $(page).querySelector(`[data-apply="${d.undo}"]`)?.focus(); }
+  else if (d.applied) { toast(''); if (page !== 'bookmarks') go('bookmarks'); bTab = 'applied'; draw(); scrollTo(0, 0); $('bHead').focus({ preventScroll: true }); }
+  else if (d.btab) { bTab = d.btab; toast(''); draw(); $('b-' + bTab).focus(); }
+  else if (d.planOf) { e.preventDefault(); opened.add('plan-' + d.planOf); draw(); const c = $('p-' + d.planOf); c.scrollIntoView({ block: 'start' }); c.querySelector('.plan summary').focus({ preventScroll: true }); }
   else if (d.scores) { e.preventDefault(); toStep(3); go('profile'); $('t-ielts').focus(); $('t-ielts').scrollIntoView({ block: 'center' }); }
   else if (d.go) { const c = d.go; find = ''; $('region').value = ''; if (c === 'clear') { $('q').value = ''; tab = 'open'; } if (c === 'all' || c === 'clear') for (const id of ['fund', 'noielts']) $(id).value = ''; else $('q').value = ''; pick(c === 'all' || c === 'clear' ? [] : CONTINENTS[c]); if (page === 'home') { tab = 'open'; go('matches'); focusPage(); } }
   else if (d.place) { openPlace = openPlace === d.place ? '' : d.place; where2go(); }
@@ -253,8 +286,11 @@ document.addEventListener('click', e => {
   else if (!e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); go(t.hash.slice(1)); focusPage(); }
 });
 // Ticking a step: papers belong to the student, so they change in My details too
-$('bookmarks').addEventListener('change', e => { const { stepKey: k, of } = e.target.dataset, on = e.target.checked; if (!k) return;
+$('bookmarks').addEventListener('change', e => { const { result, when } = e.target.dataset, v = e.target.value;
+  if (result || when) { if (when && !(v >= '2020-01-01' && v <= TODAY())) return; plans[result || when][result ? 'result' : 'applied'] = v; const id = e.target.id; store(); push(); draw(); return $(id)?.focus({ preventScroll: true }); }
+  const { stepKey: k, of } = e.target.dataset, on = e.target.checked; if (!k) return;
   const list = e.target.closest('ul'), at = [...list.querySelectorAll('[data-step-key]')].indexOf(e.target), id = e.target.id;
+  if (of && k === 'send') return on ? iApplied(of) : setApplied(of, false);
   if (of) { const o = plans[of] ||= { from: TODAY(), done: [] }; o.done = on ? [...new Set([...o.done, k])] : o.done.filter(x => x !== k); }
   else $(k === 'gre' ? 't-gre' : 'd-' + k).checked = on;
   store(); push(); draw();
@@ -337,6 +373,14 @@ $('wipe').onclick = async () => { if (!sure) { sure = true; $('wipe').textConten
 
 // Reminders: a calendar file, so the phone's own calendar rings even when this site is closed
 let downloads = null; window.claude?.use?.('downloads').then(d => downloads = d, () => {});
+const giveFile = async (data, filename, type) => { if (downloads) return downloads.save({ filename, data }); if (window.claude) throw new Error('blocked');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); };
+$('xlsx').onclick = async () => { const say = t => $('xlsxMsg').textContent = t, p = profile(), today = TODAY();
+  if (!touched) { $('xlsxMsg').innerHTML = 'Add your details first, so the tracker shows what you meet and what is missing. <a href="#profile">Add my details</a>'; return; }
+  const all = bookmarks(PROGRAMMES, saved, p).map(x => fit(x, p)), rows = [...all.filter(x => !applied(x.s.id)), ...all.filter(x => applied(x.s.id))].map(x => { const { s, checks, status, days } = x, o = plans[s.id], done = applied(s.id), of = k => checks.filter(c => k.includes(c.state)).map(c => c.text), next = !done && makePlan(x, p, o, today)?.steps.find(t => !t.done);
+    return { name: s.name, uni: s.uni, country: s.country, money: s.money, deadline: s.deadline, url: s.url, look: done ? 'done' : days < 0 && days !== null ? 'no' : status, stand: done ? 'Applied' : days < 0 && days !== null ? 'Closed' : s.later && status !== 'no' ? 'Opens later' : NAMES[status], met: of(['ok']), missing: of(['fix', 'no']), confirm: of(['ask']), next: next?.title, by: next?.by, applied: done && o.applied, result: done && (o.result || 'waiting') }; });
+  try { await giveFile(tracker(rows, today), `scholarship-tracker-${today}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); say('Your tracker is downloaded. It is a copy from today, so download it again after you change things here.'); }
+  catch { say('The file was not saved. Please try again.'); } };
 $('ics').onclick = async () => {
   const data = calendar(bookmarks(PROGRAMMES, saved.filter(id => !plans[id]?.done.includes('send')), profile())), filename = 'scholarship-deadlines.ics', say = t => $('icsMsg').textContent = t;
   try {

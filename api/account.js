@@ -8,7 +8,7 @@ module.exports = route({
     const { saved, remind } = req.body, details = cleanDetails(req.body.details);
     const [n] = await query('update users set saved = coalesce($2::jsonb, saved), remind = coalesce($3::boolean, remind), details = coalesce($4::jsonb, details) where id = $1 returning *',
       [u.id, Array.isArray(saved) ? JSON.stringify(cleanSaved(saved)) : null, typeof remind === 'boolean' ? remind : null, details && JSON.stringify(details)]);
-    res.status(200).json({ user: view(n) });
+    res.status(200).json({ user: view({ ...n, fresh: u.fresh }) });
   }),
   // Sign out
   async POST(req, res) { const s = sid(req); if (s) await query('delete from sessions where hash = $1', [hash(s)]); res.setHeader('Set-Cookie', cookie('', 0)); res.status(200).json({ ok: true }); },

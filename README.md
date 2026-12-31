@@ -17,7 +17,7 @@ ECTS figures are estimates: 60 ECTS for each full-time year, shared out by the s
 
 ## Email reminders
 
-Students join with their email under **My bookmarks**. There are no passwords: they get a sign-in link that works once, for 30 minutes. Every day at 07:00 UTC, `api/reminders.js` emails anyone with a bookmark closing in 1 week, 3 days or today. If a day is missed, the next run catches up. Each reminder is sent once.
+Students join with their email under **My bookmarks**. A sign-in link that works once, for 30 minutes, proves the email. They then choose a password (stored only as a salted scrypt hash) and can sign in anywhere with it. The same link resets a forgotten password. Every day at 07:00 UTC, `api/reminders.js` emails anyone with a bookmark closing in 1 week, 3 days or today. If a day is missed, the next run catches up. Each reminder is sent once.
 
 Without the settings below the site still works, and the email box stays hidden.
 

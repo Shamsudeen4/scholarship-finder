@@ -146,7 +146,8 @@ function draw() {
   $('nudgeT').textContent = user ? user.remind ? 'On. We email you before your bookmarks close.' : 'Off. Turn them on so you never miss a date.' : 'Sign in and we email you before your bookmarks close.';
   $('nudgeB').textContent = user ? 'Open my account' : 'Sign in';
   $('bell').classList.toggle('on', soon.length > 0); $('bell').setAttribute('aria-label', soon.length ? `${soon.length} of your bookmarks close in less than 7 days` : 'My bookmarks');
-  if (user) { $('who').textContent = user.email; $('mailOn').checked = user.remind; }
+  if (user) { $('who').textContent = user.email; $('mailOn').checked = user.remind; const first = !user.hasPassword; $('pwUser').value = user.email; $('oldBox').hidden = first || user.fresh; $('pwOld').required = !$('oldBox').hidden;
+    $('pwSum').textContent = first ? 'Choose a password' : 'Change my password'; $('pwWhy').textContent = first ? 'Then you can sign in on any phone or computer without opening your email.' : user.fresh ? 'Forgot your old one? Choose a new password here.' : ''; $('pwWhy').hidden = !$('pwWhy').textContent; }
 }
 function timeline(show) {
   const now = new Date(), end = Math.max(60, ...show.map(x => x.days)) + 8, used = {};
@@ -265,7 +266,7 @@ addEventListener('popstate', () => { if (!location.hash.startsWith('#login-')) g
 
 // Account: only where the site has its server. Bookmarks still work on this device without it.
 const DIRTY = KEY + '-unsent', flag = v => { try { v ? localStorage.setItem(DIRTY, '1') : localStorage.removeItem(DIRTY); } catch {} }, unsent = () => { try { return !!localStorage.getItem(DIRTY); } catch { return false; } };
-const note = t => $('accMsg').textContent = t;
+const note = t => { $('accMsg').textContent = t; $('accMsg').scrollIntoView({ block: 'nearest' }); };
 async function api(method, path, body) {
   const r = await fetch('/api/' + path, { method, keepalive: true, headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(body || {}) });
   const d = await r.json().catch(() => null);
@@ -292,7 +293,7 @@ function welcome(u) {
   else if (there) { const first = !who; if (first && here.touched && there.touched && !same(here, there)) write('-other', here);
     const keep = first && here.touched && !there.touched; show({ ...(keep ? here : there), saved: u.saved, plans: { ...(first && here.plans), ...there.plans } }); if (first) push(); }
   else { saved = who ? u.saved : [...new Set([...u.saved, ...saved])]; push(); }
-  write('-owner', u.email); planned(); store();
+  write('-owner', u.email); planned(); store(); if (!u.hasPassword) $('pwBox').open = true;
 }
 // Changes made on another device show up when the student comes back to this tab
 document.addEventListener('visibilitychange', async () => { if (document.hidden || !user) return; if (unsent()) return save(); const n = edits;
@@ -304,7 +305,7 @@ async function connect() {
   const link = /^#login-([\w-]{43})$/.exec(location.hash);
   if (link) { history.replaceState(null, '', location.pathname + '#account'); go('account', true); }
   try {
-    if (link) try { const d = await api('POST', 'verify', { token: link[1], saved: owner() ? [] : saved }); welcome(d.user); note(d.user.remind ? 'You are signed in and email reminders are on.' : 'You are signed in. Email reminders are off.'); } catch (e) { note(e.message); }
+    if (link) try { const d = await api('POST', 'verify', { token: link[1], saved: owner() ? [] : saved }); welcome(d.user); note(d.user.hasPassword ? 'You are signed in.' : 'You are signed in. Now choose a password, so you will not need an email next time.'); } catch (e) { note(e.message); }
     if (!user) { const d = await api('GET', 'account'); if (d.user) welcome(d.user); }
     online = true;
   } catch { online = false; }
@@ -312,9 +313,20 @@ async function connect() {
 }
 // The emailed link can open in a tab that is already on this page
 addEventListener('hashchange', () => { if (location.hash.startsWith('#login-')) connect(); });
-$('joinForm').addEventListener('submit', async e => { e.preventDefault(); if (!online) return note('No email was sent, because email sign-in is not switched on here yet.'); $('joinGo').disabled = true; note('Sending…');
-  try { await api('POST', 'login', { email: $('email').value, saved: owner() && owner() !== $('email').value.trim().toLowerCase() ? [] : saved }); note('Check your email and open the link. If it is not there, look in spam.'); } catch (x) { note(x.message); }
+const typed = () => $('email').value.trim().toLowerCase(), hand = () => owner() && owner() !== typed() ? [] : saved;
+const OFF = 'Sign-in is not switched on here yet.';
+$('joinForm').addEventListener('submit', async e => { e.preventDefault(); if (!online) return note(OFF);
+  if (!$('pw').value) { note('Enter your password. If you do not have one yet, choose “Email me a link”.'); return $('pw').focus(); }
+  $('joinGo').disabled = true; note('Signing in…');
+  try { const d = await api('POST', 'signin', { email: typed(), password: $('pw').value, saved: hand() }); $('pw').value = ''; welcome(d.user); note('You are signed in.'); draw(); $('member').querySelector('h1').focus(); } catch (x) { note(x.message); }
   $('joinGo').disabled = false; });
+$('linkGo').onclick = async () => { if (!online) return note(OFF); if (!$('email').reportValidity()) return; $('linkGo').disabled = true; note('Sending…');
+  try { await api('POST', 'login', { email: typed(), saved: hand() }); note('Check your email and open the link. If it is not there, look in spam.'); } catch (x) { note(x.message); }
+  $('linkGo').disabled = false; };
+$('account').addEventListener('change', e => { for (const id of e.target.dataset.see?.split(' ') || []) $(id).type = e.target.checked ? 'text' : 'password'; });
+$('pwForm').addEventListener('submit', async e => { e.preventDefault(); $('pwGo').disabled = true;
+  try { user = (await api('POST', 'password', { password: $('pwNew').value, current: $('pwOld').value })).user; $('pwForm').reset(); for (const id of ['pwOld', 'pwNew']) $(id).type = 'password'; $('pwBox').open = false; note('Your password is saved. You can now sign in anywhere with your email and password. Other devices were signed out.'); } catch (x) { note(x.message); lost(x); }
+  $('pwGo').disabled = false; draw(); });
 $('mailOn').onchange = async () => { try { user = (await api('PUT', 'account', { remind: $('mailOn').checked })).user; note(user.remind ? 'Email reminders are on.' : 'Email reminders are off.'); } catch (x) { note(x.message); lost(x); } draw(); };
 $('signOut').onclick = async () => { try { if (unsent()) { await save(); if (unsent()) throw new Error('Your last changes are not saved yet, so you are still signed in. Check your internet and try again.'); } await api('POST', 'account'); user = null; flag(false); write('-owner'); write('-other'); show(JSON.parse(blank)); store(); note('Signed out. Your bookmarks, details and plans are safe in your account, and removed from this device.'); } catch (x) { note(x.message); } draw(); };
 let sure = false;

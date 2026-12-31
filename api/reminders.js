@@ -9,6 +9,7 @@ const same = (a, b) => crypto.timingSafeEqual(Buffer.from(hash(a)), Buffer.from(
 async function run(now = new Date(), budget = 240000) {
   const stop = Date.now() + budget, out = { sent: 0, failed: 0, unfinished: false };
   await query(`delete from logins where created < now() - interval '1 day'`);
+  await query(`delete from tries where created < now() - interval '1 day'`);
   await query('delete from sessions where expires < now()');
   let last = 0;
   for (;;) {

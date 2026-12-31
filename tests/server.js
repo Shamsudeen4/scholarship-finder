@@ -13,7 +13,7 @@ const at = (y, m, d) => new Date(Date.UTC(y, m - 1, d, 7));
   await new Promise(r => smtp.listen(MAIL, r)); const web = await require('./dev.js')(PORT);
   // Two first requests at once must not clash while creating tables
   assert.deepEqual((await Promise.all([call('GET', 'account'), call('GET', 'account')])).map(r => r.d.user), [null, null]);
-  await query('truncate users, logins, sent, sessions restart identity');
+  await query('truncate users, logins, sent, sessions, tries restart identity');
 
   // Sign in
   for (const email of ['', 'no', 'a@b', 'a@b.co\r\nBcc: x@y.co', 'a@b.co,c@d.co']) assert.equal((await call('POST', 'login', { email })).s, 400, email);
@@ -24,7 +24,7 @@ const at = (y, m, d) => new Date(Date.UTC(y, m - 1, d, 7));
   assert.equal((await call('POST', 'verify', { token: 'x' })).s, 400); assert.equal((await call('POST', 'verify', {})).s, 400);
   const both = await Promise.all([call('POST', 'verify', { token: t, saved: ['passau-cs'] }), call('POST', 'verify', { token: t })]);
   assert.deepEqual(both.map(r => r.s).sort(), [200, 400], 'link works once');
-  const ok = both.find(r => r.s === 200), ada = ok.c; assert.match(ok.raw, /HttpOnly/);
+  const ok = both.find(r => r.s === 200), first = ok.c; let ada = first; assert.match(ok.raw, /HttpOnly/);
   assert.equal(ok.d.user.email, 'ada@example.com'); assert.ok(ok.d.user.saved.includes('em-ediss'));
   // Old links expire
   await call('POST', 'login', { email: 'old@example.com' }); await query(`update logins set created = now() - interval '31 minutes' where email = 'old@example.com'`);
@@ -72,6 +72,26 @@ const at = (y, m, d) => new Date(Date.UTC(y, m - 1, d, 7));
   assert.equal(await n(2027, 2, 12), 0);
   await call('POST', 'login', { email: 'ada@example.com' }); const again = await call('POST', 'verify', { token: linkIn(mails.at(-1)) }); assert.equal(again.d.user.remind, false); assert.equal(again.d.user.saved.length, 3);
   await call('PUT', 'account', { remind: true }, ada); assert.equal(await n(2027, 2, 12), 1);
+
+  // Passwords
+  const [who] = await query("select * from users where email = 'ada@example.com'"); assert.equal(who.pass, null);
+  const good = 'Green tea mountain 7', enter = (password, email = 'ada@example.com', extra) => call('POST', 'signin', { email, password, ...extra }), set = (b, c) => call('POST', 'password', b, c);
+  assert.equal((await enter(good)).s, 401); assert.equal((await enter('')).s, 400); assert.equal((await call('POST', 'signin', { email: ['x'], password: { a: 1 } })).s, 400);
+  assert.equal((await set({ password: good })).s, 401);
+  for (const bad of ['short', 'password123', 'aaaaaaaaaa', 'ada@example.com', 'x'.repeat(201), null, 12345678]) assert.equal((await set({ password: bad }, ada)).s, 400, String(bad));
+  const made = await set({ password: good }, ada); assert.equal(made.s, 200); assert.equal(made.d.user.hasPassword, true); assert.ok(!JSON.stringify(made.d).includes('pass"'));
+  assert.equal((await call('GET', 'account', null, again.c)).d.user, null, 'other devices are signed out'); assert.ok((await call('GET', 'account', null, ada)).d.user);
+  const row = (await query("select pass from users where email = 'ada@example.com'"))[0].pass; assert.ok(row.length > 60 && !row.includes(good));
+  const wrong = await enter('Green tea mountain 8'), none = await enter(good, 'nobody@example.com'); assert.deepEqual([wrong.s, wrong.d], [none.s, none.d], 'does not tell who has an account'); assert.equal(wrong.s, 401);
+  const inn = await enter(good, ' ADA@example.com ', { saved: ['dtu'] }); assert.equal(inn.s, 200); assert.match(inn.raw, /HttpOnly/); assert.ok(inn.d.user.saved.includes('dtu')); assert.equal(inn.d.user.fresh, false);
+  assert.equal((await set({ password: 'Blue river stone 9' }, inn.c)).s, 400); assert.equal((await set({ password: 'Blue river stone 9', current: 'nope' }, inn.c)).s, 400);
+  assert.equal((await set({ password: 'Blue river stone 9', current: good }, inn.c)).s, 200); assert.equal((await enter(good)).s, 401);
+  // Forgot it: a link allows a new one, once
+  await query('delete from logins'); await call('POST', 'login', { email: 'ada@example.com' }); const back = await call('POST', 'verify', { token: linkIn(mails.at(-1)) }); assert.equal(back.d.user.fresh, true);
+  assert.equal((await set({ password: good }, back.c)).s, 200); assert.equal((await set({ password: 'Blue river stone 9' }, back.c)).s, 400); assert.equal((await enter(good)).s, 200);
+  // Guessing stops, even many at once, and the right password is refused too until the wait is over
+  const many = (await Promise.all(Array.from({ length: 16 }, (_, i) => enter('guess number ' + i)))).map(r => r.s); assert.ok(many.filter(x => x === 401).length <= 10); assert.equal((await enter(good)).s, 429);
+  await query(`update tries set created = now() - interval '16 minutes'`); const last = await enter(good); assert.equal(last.s, 200); ada = back.c; again.c = last.c;
 
   // Sign out and delete
   await call('POST', 'account', {}, ada); assert.equal((await call('GET', 'account', null, ada)).d.user, null);

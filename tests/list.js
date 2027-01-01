@@ -2,12 +2,12 @@
 const a = require('assert'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const root = path.join(__dirname, '..'), text = fs.readFileSync(path.join(root, 'data.js'), 'utf8');
 const read = t => new Function(t + ';return { PROGRAMMES, CONTINENTS, WORLD, CHECKED }')();
-const { PROGRAMMES: L, CONTINENTS, WORLD, CHECKED } = read(text), m = require('../match.js'), t = require('../transcript.js');
+const { PROGRAMMES: L, CONTINENTS, WORLD, CHECKED } = read(text), m = require('../match.js');
 const flags = eval('(' + /const FLAGS = (\{.*?\});/.exec(fs.readFileSync(path.join(root, 'app.js'), 'utf8'))[1] + ')');
 const FIELDS = eval('(' + /const FIELDS = (\{.*?\});/s.exec(fs.readFileSync(path.join(root, 'app.js'), 'utf8'))[1] + ')');
 const places = Object.values(CONTINENTS).flat(), DOCS = ['transcript', 'degree', 'passport', 'cv', 'motivation', 'referees', 'moi', 'waec'];
 const real = d => /^20\d\d-\d\d-\d\d$/.test(d) && new Date(d + 'T00:00Z').toISOString().slice(0, 10) === d;
-const p = { nat: 'Kenya', age: 24, field: 'computing', grade: 3.2, best: 4, pass: 2, studied: 'other', taught: true, years: 2, ielts: 0, toefl: 0, gre: false, docs: {}, ects: null };
+const p = { nat: 'Kenya', age: 24, field: 'computing', grade: 3.2, best: 4, pass: 2, studied: 'other', taught: true, years: 2, ielts: 0, toefl: 0, gre: false, docs: {} };
 a.equal(new Set(L.map(s => s.id)).size, L.length, 'two entries share an id'); a.ok(!isNaN(Date.parse(CHECKED)), 'CHECKED');
 for (const s of L) {
   const at = s.id;
@@ -28,7 +28,7 @@ for (const s of L) {
   for (const d of s.docs) a.ok(DOCS.includes(d), `${at}: paper ${d}`);
   a.ok(s.country === 'Worldwide' || (places.includes(s.country) && fs.existsSync(path.join(root, 'flags', flags[s.country] + '.svg'))), `${at}: ${s.country} needs a continent and a flag`);
   for (const n of [...(s.rules.nat || []), ...(s.rules.eng?.waec || []), ...(s.rules.eng?.exempt || [])]) a.ok(WORLD.includes(n), `${at}: nationality ${n}`);
-  for (const k of s.rules.courses || []) a.ok(k in t.SUBJECTS, `${at}: subject ${k}`);
+  for (const k of s.rules.courses || []) a.ok(k in m.TOPIC, `${at}: subject ${k}`);
   for (const level of s.levels) a.ok(m.match(s, { ...p, level }).status, at);
 }
 let old = null; try { old = read(execFileSync('git', ['show', 'HEAD:data.js'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).PROGRAMMES; } catch {}

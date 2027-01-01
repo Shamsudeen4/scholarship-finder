@@ -13,7 +13,7 @@
 // rules.refs    how many referees or recommendation letters. rules.workFree: nationalities without a minimum number of hours
 // source        the official page or pages where the rules were read. checked: the day they were read
 // rules.credits [{of, min}] ECTS needed in one subject area (AREA in match.js). share: the part of a four-year degree without ECTS that is always enough. soft: true when some degrees are excused, or the text to show when it is not met
-// rules.courses topics the transcript must show (TOPIC in match.js). advised: true when only recommended
+// rules.courses topics the student must have studied (TOPIC in match.js). advised: true when only recommended
 // steps         when there are several dated steps: [{name, opens, closes, time}]. deadline must be the day the first one closes. after: true when only people who did the step before can still do it
 // deadline      null when open but the closing date is unknown. Use `later` text instead when the round is closed
 // rules.gre     'outside-europe' when needed for degrees earned outside Europe

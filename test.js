@@ -1,17 +1,15 @@
 const a=require('assert'),fs=require('fs'),m=require('./match.js');
 const L=new Function(fs.readFileSync(__dirname+'/tests/data-sample.js','utf8')+';return PROGRAMMES')();
-const now=new Date(2026,11,29),p={nat:'Bangladesh',age:24,level:'master',field:'computing',grade:3.2,best:4,pass:2,studied:'other',taught:true,years:2,ielts:0,toefl:0,gre:false,docs:{transcript:1,degree:1,moi:1},ects:{areas:{maths:60,computing:170,mechanics:0},topics:{algebra:9,calculus:9,discrete:9,statistics:9,programming:9,theory:9,algorithms:9,architecture:9,networks:9,software:9},years:4,total:240,local:true,sure:true},countries:[...new Set(L.map(x=>x.country))]};
+const now=new Date(2026,11,29),p={nat:'Bangladesh',age:24,level:'master',field:'computing',grade:3.2,best:4,pass:2,studied:'other',taught:true,years:2,ielts:0,toefl:0,gre:false,docs:{transcript:1,degree:1,moi:1},countries:[...new Set(L.map(x=>x.country))]};
 const st=(id,q={})=>m.match(L.find(x=>x.id===id),{...p,...q}).status;
 a.equal(m.germanGrade(3.2,4,2),2.2);a.equal(m.germanGrade(2.3,1,4),2.3);a.equal(m.germanGrade(5,5,1),1);a.equal(m.germanGrade(1,4,2),null);
-a.equal(st('passau-cs'),'ready');a.equal(st('passau-cs',{docs:{transcript:1,degree:1}}),'fix');a.equal(st('passau-cs',{grade:2.5}),'ask');
+a.equal(st('passau-cs'),'ask');a.equal(st('passau-cs',{docs:{transcript:1,degree:1}}),'fix');a.equal(st('passau-cs',{grade:2.5}),'ask');
 a.equal(st('saarland-cs'),'fix');a.equal(st('saarland-cs',{grade:2.9}),'no');
 a.equal(st('siegen-mech',{grade:2.5}),'no');
 a.equal(st('great-kent'),'no');a.equal(st('great-glasgow'),'ask');
 a.equal(st('sweden-si',{years:1}),'no');a.equal(st('turkiye',{age:30,docs:{transcript:1,degree:1,passport:1}}),'no');a.equal(st('turkiye',{field:'health'}),'no');
-a.equal(st('em-ediss'),'fix');a.equal(st('em-ediss',{ielts:6.5}),'ready');
+a.equal(st('em-ediss'),'fix');a.equal(st('em-ediss',{ielts:6.5}),'ask');
 a.equal(m.search(L,p,new Date(2027,0,13)).some(x=>x.s.id==='em-ediss'),false);
-a.deepEqual(m.readGrade('Semester GPA: 3.10 ... Cumulative GPA: 3.42 / 4.00'),{grade:3.42,best:4});
-a.deepEqual(m.readGrade('CGPA 4.21 out of 5.0'),{grade:4.21,best:5});a.deepEqual(m.readGrade('Overall percentage: 71.5%'),{grade:71.5,best:100});a.equal(m.readGrade('hello'),null);
 const R=(id,q={})=>m.match(L.find(x=>x.id===id),{...p,...q});
 a.equal(R('passau-cs').route,'letter');a.equal(R('saarland-cs').noIelts,false);a.equal(R('passau-cs',{taught:false}).noIelts,false);a.equal(R('passau-cs',{ielts:7}).noIelts,true);
 a.equal(R('great-shu',{nat:'Nigeria',taught:false,docs:{transcript:1,degree:1,waec:1}}).route,'waec');a.equal(R('sweden-si',{nat:'Kenya'}).route,'exempt');a.equal(R('em-maia').route,'letter');
@@ -41,12 +39,9 @@ const ics=m.calendar(B(L.map(x=>x.id)),now),ev=ics.split('BEGIN:VEVENT').length-
 a.equal(ev,ics.split('END:VALARM').length-1);a.ok(ics.split('\r\n').every(l=>Buffer.byteLength(l)<=75));a.ok(!/[^\r]\n/.test(ics));a.equal(new Set(ics.match(/UID:.*/g)).size,ev);
 fs.writeFileSync(require('os').tmpdir()+'/sf.ics',ics);
 a.equal(new Set(L.map(x=>x.id)).size,L.length);
-// credits
-const t=require('./transcript.js'),ec=(areas,q={})=>({areas,topics:{},years:4,total:240,local:true,sure:true,...q}),cr=(id,ects)=>R(id,{ects}).checks.filter(c=>/ECTS|degree is/.test(c.text)&&!/Upload/.test(c.text)).map(c=>c.state).join();
-a.equal(cr('passau-cs',ec({computing:165})),'ok');a.equal(cr('passau-cs',ec({computing:125})),'ask');a.equal(cr('passau-cs',ec({computing:60})),'no');a.equal(cr('passau-cs',ec({computing:60},{sure:false})),'ask');a.equal(cr('passau-cs',ec({computing:112},{local:false})),'ok');
-a.equal(cr('bremen-math',ec({maths:92})),'ok');a.equal(cr('bremen-math',ec({maths:40})),'no');a.equal(cr('siegen-mech',ec({maths:22,physics:8,chemistry:7})),'ok,ok');a.equal(cr('siegen-mech',ec({maths:2})),'ask,ask');a.equal(st('passau-cs',{ects:null}),'ask');
-a.ok(R('ufl-ai',{ects:{areas:{},topics:{programming:6}}}).checks.some(c=>c.state==='ask'&&/did not see linear algebra and statistics/.test(c.text)));
-a.equal(cr('goettingen-ds',ec({maths:30,computing:35})),'ok');a.equal(cr('goettingen-ds',ec({maths:10,computing:5})),'no');a.equal(cr('dortmund-ds',ec({maths:20,computing:90})),'ok,ask,ok');
+// Credits and courses are rules to confirm: we do not ask for a transcript
+{const c=(id,w)=>R(id).checks.filter(c=>w.test(c.text));for(const id of ['passau-cs','bremen-math','siegen-mech'])a.ok(c(id,/credits \(ECTS\)/).length&&c(id,/credits \(ECTS\)/).every(x=>x.state==='ask'),id);a.ok(c('ufl-ai',/courses in linear algebra/)[0].state==='ask');
+for(const s of L)for(const x of m.match(s,{...p,level:s.levels[0]}).checks)a.ok(!/upload your transcript|undefined/i.test(x.text),s.id+x.text)}
 a.equal(st('dtu',{nat:'France'}),'no');a.notEqual(st('dtu',{}),'no');a.equal(st('vliruos',{nat:'Nigeria'}),'no');a.equal(st('gcub',{nat:'Brazil'}),'no');
 for(const s of L){a.ok(s.url.startsWith('https://')||s.url.startsWith('http://'),s.id);a.ok(s.later||'deadline' in s,s.id+' date');for(const x of s.rules.credits||[])a.ok(m.AREA?m.AREA[x.of]:1,s.id);for(const f of s.fields||[])a.ok(['computing','engineering','environment','business','social','humanities','health','science','education','law'].includes(f),f)}
 // Application plans
@@ -59,14 +54,7 @@ a.equal(book('dtu',{nat:'France'}).plan,null);a.ok(book('eth').plan.steps.every(
 for(const s of L){const {plan:q}=book(s.id,{level:s.levels[0],docs:{},nat:'Kenya'});if(q)a.ok(q.steps.length>1&&q.steps.every(t=>t.title&&(!t.by||(t.by>=day0&&t.by<=current0(s)))),s.id)}
 function current0(s){return m.current(s,now).deadline}
 {const T=require('./tracker.js'),b=Buffer.from(T.tracker([{name:'=1+1 <A> & \u0001"b"',uni:'U',met:['x'],missing:[],confirm:[],look:'ask',url:'https://a.b/?c=1&d=2'}],'2026-12-31')).toString();a.ok(b.startsWith('PK'));a.ok(b.includes('=1+1 &lt;A&gt; &amp; &quot;b&quot;'));a.ok(!b.includes('<f>=1'));a.ok(b.includes('c=1&amp;d=2'))}
-const KEY=new Set(Object.keys(t.SUBJECTS));for(const s of L)for(const k of s.rules.courses||[])a.ok(KEY.has(k),k);
-const rows=x=>t.readCourses(x).map(c=>[c.title,c.units,c.subject].join('|'));
-a.deepEqual(rows('Matric No: FUE/2018/1234\nMTH 201 Linear Algebra 1 3 65 B 12\nCSC 201 Computer Programming I 4 55 C 12\nSTA 202 Probability and\nStatistics 2 71 A 10\nCSC 305 Operating Systems 3 30 F 0\ncsc 305 Operating Systems 3 62 B 12\nPHY 101 General Physics 3 58 Cc 9\nTotal Units: 15'),['Linear Algebra 1|3|algebra','Computer Programming I|4|programming','Probability and Statistics|2|statistics','Operating Systems|3|computing','General Physics|3|physics']);
-a.deepEqual(rows('MTH101 Calculus A 5 3 15\nCSC102 Data Structures B 4 3 12\nCSC103 Database Systems A 5 2 10\nPHY101 General Physics C 3 4 12'),['Calculus|3|calculus','Data Structures|3|algorithms','Database Systems|2|databases','General Physics|4|physics']);
-a.deepEqual(rows('MTH 101 Algebra 3 A MTH 102 Calculus 2 B\nCSC 101 Intro to Computing 3 B CSC 102 Python 2 A').length,4);
-a.deepEqual(rows('Linear Algebra 6.0 1.7\nAnalysis I 9.0 2.3\nDatabase Systems 6.0 1.3'),['Linear Algebra|6|algebra','Analysis I|9|calculus','Database Systems|6|databases']);
-a.equal(t.readTotal('Total Units Registered: 160',[{units:3}]),160);a.equal(t.readTotal('Total Units: 2',[{units:3}]),null);
-const E=t.toEcts([{units:30,subject:'algebra'},{units:90,subject:'programming'}],4,160);a.equal(E.areas.maths,45);a.equal(E.areas.computing,135);a.equal(t.toEcts([{units:null,subject:'algebra'}],4,0),null);
+for(const s of L)for(const k of s.rules.courses||[])a.ok(k in m.TOPIC,k);
 const W=new Set(require('./tests/data-sample.js').WORLD);a.equal(W.size,198);for(const s of L)for(const n of [...(s.rules.nat||[]),...(s.rules.eng?.waec||[]),...(s.rules.eng?.exempt||[])])a.ok(W.has(n),n);
 // Search with spelling mistakes
 {const hits=q=>{const{test,close}=m.finder(L,q);return[L.filter(test).length,close]};const real=hits('commonwealth');a.ok(real[0]>0&&!real[1]);a.deepEqual(hits('comonwealth'),[real[0],true]);a.equal(hits('kuast')[1],true);a.ok(hits('kuast')[0]>=1);a.equal(hits('zzzzqq')[0],0);a.equal(hits('')[0],L.length)}
@@ -86,12 +74,12 @@ const ics=m.calendar([on(D(2027,1,1))],now).replace(/\r\n /g,'');a.ok(/SUMMARY:O
 const {makePlan}=require('./plan.js'),pl=makePlan(on(D(2027,1,1)),q,{from:'2027-01-01',done:['s0']},'2027-01-01').steps.filter(t=>t.closes);a.deepEqual(pl.map(t=>[t.key,t.done,t.by>=(t.opens||'')&&t.by<=t.closes]),[['s0',true,true],['send',false,true]]);
 const {due}=require('./lib/due.js'),e=(d,plans)=>due(['sweden-si'],d,plans).map(y=>y.part+':'+y.stage);a.deepEqual(e(D(2027,1,8)),['University application:7']);a.deepEqual(e(D(2027,1,8),{'sweden-si':{done:['s0']}}),[]);a.deepEqual(e(D(2027,2,21),{'sweden-si':{done:['s0']}}),['Scholarship form:3']);a.deepEqual(e(D(2027,2,24),{'sweden-si':{done:['s0','send']}}),[]);a.deepEqual(e(D(2027,2,24)),['Scholarship form:0']);}
 // Letter outline: only the student's own facts, gaps marked, and no number that nobody gave
-{const W=require('./letter.js'),s=L.find(x=>x.id==='sweden-si'),d={level:'master',field:'Computing',place:'Nigeria',grade:'4.2 out of 5',years:0,courses:['Linear Algebra'],notes:{}},t=W.asText(s,W.outline(s,d));a.ok(/Linear Algebra/.test(t)&&/leadership/.test(t)&&t.split(W.GAP).length>5&&!/0 years/.test(t));a.ok(W.asText(s,W.outline(s,{...d,notes:{did:'I built an app'}})).includes('I built an app'));
+{const W=require('./letter.js'),s=L.find(x=>x.id==='sweden-si'),d={level:'master',field:'Computing',place:'Nigeria',grade:'4.2 out of 5',years:0,notes:{}},t=W.asText(s,W.outline(s,d));a.ok(/leadership/.test(t)&&t.split(W.GAP).length>5&&!/0 years/.test(t));a.ok(W.asText(s,W.outline(s,{...d,notes:{did:'I built an app'}})).includes('I built an app'));
 for(const x of L)a.ok(W.outline(x,d).every(y=>y.points.length),x.id);const h=W.honest([{title:'a',points:['Grade 4.2','I led 40 people']}],t);a.equal(h[0].points[0],'Grade 4.2');a.ok(h[0].points[1].startsWith(W.GAP)&&!/40/.test(h[0].points[1]))}
 console.log('all passed',L.length,'entries;',m.search(L,p,now).map(x=>x.s.id+':'+x.status).join(' '));
 // English score needed only before enrolment (KAUST): never missing, never "met", and every other paper still counts
 { const live = new Function(require('fs').readFileSync(__dirname + '/data.js', 'utf8') + ';return PROGRAMMES')(), k = live.find(s => s.id === 'kaust'), { makePlan } = require('./plan.js'), now = new Date(2027, 0, 1);
-  const q = { nat: 'Nigeria', age: 24, level: 'master', field: 'computing', grade: 4.2, best: 5, pass: 1, studied: 'other', studiedIn: 'Nigeria', taught: true, years: 2, ielts: 0, toefl: 0, toefl6: 0, refs: 3, gre: false, ects: null, countries: ['Saudi Arabia'], docs: { transcript: true, degree: true, cv: true, motivation: true, passport: true, moi: true } };
+  const q = { nat: 'Nigeria', age: 24, level: 'master', field: 'computing', grade: 4.2, best: 5, pass: 1, studied: 'other', studiedIn: 'Nigeria', taught: true, years: 2, ielts: 0, toefl: 0, toefl6: 0, refs: 3, gre: false, countries: ['Saudi Arabia'], docs: { transcript: true, degree: true, cv: true, motivation: true, passport: true, moi: true } };
   const r = m.match(k, q), at = (r, s) => r.checks.filter(c => c.state === s).map(c => c.text);
   a.equal(r.status, 'ready'); a.deepEqual(at(r, 'later'), ['You can apply now without IELTS, but a score is recommended. If admitted, you need IELTS 7.0 (6.5 in each part) or TOEFL 5.0 (4.5 in each part) before you enrol.']); a.equal(r.noIelts, false); a.ok(r.scoreLater);
   a.equal(m.match(k, { ...q, refs: 2 }).status, 'fix'); a.match(at(m.match(k, { ...q, refs: 2 }), 'fix')[0], /3 referees/);
@@ -102,7 +90,7 @@ console.log('all passed',L.length,'entries;',m.search(L,p,now).map(x=>x.s.id+':'
 // The approved list of when the score is needed
 { const live = new Function(require('fs').readFileSync(__dirname + '/data.js', 'utf8') + ';return PROGRAMMES')(), of = id => live.find(s => s.id === id), by = t => live.filter(s => s.englishTiming === t).map(s => s.id).sort();
   a.deepEqual(by('enrol'), ['cam-mcf', 'kaust']); a.deepEqual(by('unknown'), ['aalborg', 'ams', 'bingen-env', 'master-mind']); a.deepEqual(by('none'), ['aims-cameroon']); a.equal(by('apply').length, 14); a.equal(of('em-eph').englishTiming, 'apply');
-  const q = { nat: 'Nigeria', age: 24, level: 'master', field: 'computing', grade: 4.6, best: 5, pass: 1, studied: 'other', studiedIn: 'Nigeria', taught: true, years: 2, ielts: 0, toefl: 0, toefl6: 0, refs: 3, gre: false, ects: null, docs: { transcript: true, degree: true } };
+  const q = { nat: 'Nigeria', age: 24, level: 'master', field: 'computing', grade: 4.6, best: 5, pass: 1, studied: 'other', studiedIn: 'Nigeria', taught: true, years: 2, ielts: 0, toefl: 0, toefl6: 0, refs: 3, gre: false, docs: { transcript: true, degree: true } };
   const c = m.match(of('cam-mcf'), q); a.equal(c.status, 'ask'); a.ok(c.scoreLater); a.match(c.checks.find(x => x.state === 'later').text, /LLM law course needs it when you apply/); a.equal(m.match(of('cam-mcf'), { ...q, ielts: 7.5 }).scoreLater, false);
   const n = m.match(of('aims-cameroon'), q); a.ok(n.noIelts); a.equal(n.english, 'No English test needed'); a.match(m.englishFor(of('helsinki'), q)[1], /26 January 2027/); a.match(m.englishFor(of('ams'), q)[1], /Ask the school if you can send IELTS later/); a.match(m.englishFor(of('em-globe'), q)[1], /4 January 2027/);
   const r = m.reminders(m.bookmarks([of('cam-mcf')], ['cam-mcf'], q, new Date(2027, 0, 1))[0]).map(x => x.info); a.match(r.find(x => /Application closes/.test(x)), /Apply now, IELTS later/); a.ok(!/IELTS later/.test(r.find(x => /IELTS score sent closes/.test(x)) || ''));

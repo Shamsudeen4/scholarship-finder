@@ -27,13 +27,15 @@ if (PROGRAMMES.filter(s => s.englishTiming === 'enrol').length >= 4) $('noielts'
 $('place').innerHTML = '<option value="all">Everywhere</option>' + Object.keys(REGIONS).map(c => `<option>${c}</option>`).join('') + '<option value="own">My own choice</option>';
 $('about').textContent = `${PROGRAMMES.length} programmes, list updated ${CHECKED}. Rules and dates change, so confirm on the official page before you apply or pay any fee.`;
 
-const inputs = [...$('form').querySelectorAll('input:not([type=file]),select')], sets = [...$('form').querySelectorAll('fieldset')];
+const inputs = [...$('form').querySelectorAll('input,select')], sets = [...$('form').querySelectorAll('fieldset')];
 let started = false, saved = [], tab = 'open', touched = false, page = 'home', step = 0, find = '', picked = [], courses = [], plans = {}, allSteps = false, bTab = 'todo', sure = false;
 // The demo keeps the student's own details here while the example is on the page. Nothing from the demo is ever stored or sent
 let demo = false, real = null;
 const listed = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0] || '';
 // Saved answers that the form cannot show, such as a country that is not in our list. They stay saved until the student gives a new answer
 let held = {};
+// Saved by the transcript part, which is gone. Nothing uses these answers or `courses` now, but they stay saved: we never clear a student's data without asking
+const GONE = ['span', 'units']; let old = {};
 // What is kept in this browser
 const read = k => { try { return JSON.parse(localStorage.getItem(KEY + k)); } catch { return null; } }, write = (k, x) => { try { x ? localStorage.setItem(KEY + k, JSON.stringify(x)) : localStorage.removeItem(KEY + k); } catch {} };
 // Whose details are on this device, so the next person who signs in here never gets them
@@ -44,7 +46,6 @@ let kind = 'fund', limit = 10; const spot = {}, PER = 10;
 const between = (id, lo, hi, text, step) => () => { const e = $(id), v = +e.value; return e.validity.badInput || (e.value !== '' && !(v >= lo && v <= hi && (!step || v / step % 1 === 0))) ? text : ''; };
 const LIMITS = [
   [['grade', 'scale', 'best', 'pass'], () => $('scale').value === '-' ? $('grade').value === '' && !$('grade').validity.badInput ? '' : 'Choose your grading scale first.' : $('grade').validity.badInput ? gradeProblem(NaN, +$('best').value, +$('pass').value) : $('grade').value === '' && $('scale').value ? '' : gradeProblem($('grade').value === '' ? +$('pass').value : +$('grade').value, ...['best', 'pass'].map(k => $(k).value === '' ? NaN : +$(k).value)), 1],
-  [['units'], between('units', 10, 600, 'Total credit units must be between 10 and 600.'), 1],
   [['age'], between('age', 15, 99, 'Enter an age between 15 and 99.', 1), 2],
   [['years'], between('years', 0, 60, 'Enter 0 or more years, up to 60.'), 2],
   [['ielts'], between('ielts', 0, 9, 'IELTS scores go from 0 to 9, in steps of 0.5.', .5), 3],
@@ -53,9 +54,8 @@ const LIMITS = [
 for (const [[id]] of LIMITS) { const e = $(id); if (id === 'grade') { e.setAttribute('aria-describedby', 'conv'); continue; }
   const m = document.createElement('small'); m.className = 'err'; m.id = 'err-' + id; m.hidden = true; e.after(m); e.setAttribute('aria-describedby', [e.getAttribute('aria-describedby'), m.id].filter(Boolean).join(' ')); }
 const good = {}; // The last right value of each field. A wrong one is never saved or used.
-const UNIT = 'Credit units must be between 0.5 and 60.', unitOk = v => v >= .5 && v <= 60;
 const settle = () => { for (const [ids, wrong] of LIMITS) if (!wrong()) for (const id of ids) good[id] = $(id).value; };
-const state = () => (settle(), { v: Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.id in held && e.value === EMPTY[e.id] ? held[e.id] : good[e.id] ?? e.value])), saved, touched, picked, courses, plans, ...(sure && { sure }) });
+const state = () => (settle(), { v: { ...old, ...Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.id in held && e.value === EMPTY[e.id] ? held[e.id] : good[e.id] ?? e.value])) }, saved, touched, picked, courses, plans, ...(sure && { sure }) });
 let EMPTY = {}; settle(); const blank = JSON.stringify(state()); EMPTY = JSON.parse(blank).v;
 // What we need before we can say anything about a match. The rest can stay empty, and we then ask the student to confirm that rule
 const NEED = [['level', 'the level you are applying for', 1], ['field', 'your course area', 1], ['studied', 'where you studied', 1], ['taught', 'if your school taught in English', 1], ['nat', 'your nationality', 2]];
@@ -71,6 +71,7 @@ const load = d => { if (!d?.v) return;
   d.v = { ...EMPTY, ...v };
   if (any && !('refs' in v)) d.v.refs = v['d-referees'] ? '2' : '0';
   if (!('tscale' in v)) d.v.tscale = v.toefl ? '120' : '';
+  old = Object.fromEntries(GONE.filter(k => k in v).map(k => [k, v[k]]));
   held = {}; const hold = id => { if (d.v[id] !== EMPTY[id]) held[id] = d.v[id]; $(id).value = EMPTY[id]; };
   for (const e of inputs) { e.type === 'checkbox' ? e.checked = d.v[e.id] : e.value = d.v[e.id]; if (e.matches('select') && e.selectedIndex < 0) hold(e.id); }
   saved = d.saved || []; touched = !!d.touched; sure = !!d.sure; picked = (d.picked || []).filter(c => COUNTRIES.includes(c)); courses = d.courses || []; plans = d.plans || {};
@@ -80,7 +81,7 @@ const load = d => { if (!d?.v) return;
 const store = () => { if (demo) return; try { localStorage.setItem(KEY, JSON.stringify(state())); } catch {} };
 try { load(JSON.parse(localStorage.getItem(KEY))); } catch {}
 
-const filled = d => !!d?.v && (d.courses?.length > 0 || inputs.some(e => e.id !== 'span' && (d.v[e.id] ?? EMPTY[e.id]) !== EMPTY[e.id]));
+const filled = d => !!d?.v && (d.courses?.length > 0 || inputs.some(e => (d.v[e.id] ?? EMPTY[e.id]) !== EMPTY[e.id]));
 // Puts `top` over `under`. An empty answer never replaces a filled one. A grade or score moves together with its scale
 function over(top, under) {
   const v = { ...EMPTY, ...under.v }, has = k => (top.v[k] ?? EMPTY[k]) !== EMPTY[k], sets = [['grade', 'scale', 'best', 'pass'], ['toefl', 'tscale']];
@@ -88,19 +89,17 @@ function over(top, under) {
   for (const s of sets) if (has(s[0]) || v[s[0]] === EMPTY[s[0]]) for (const k of s) if (has(k)) v[k] = top.v[k];
   return { ...under, ...top, v, courses: top.courses?.length ? top.courses : under.courses || [], picked: top.picked?.length ? top.picked : under.picked || [] };
 }
-const sound = () => courses.map(c => unitOk(c.units) ? c : { ...c, units: null });
 let online = false, user = null, timer;
 const num = id => { const v = good[id] ?? $(id).value; return v === '' ? NaN : +v; };
 const profile = () => ({ nat: $('nat').value, age: num('age') || 0, level: $('level').value, field: $('field').value, grade: num('grade'), best: num('best'), pass: num('pass'),
   studied: NATIVE.includes($('studied').value) ? 'native' : EUROPE.includes($('studied').value) ? 'europe' : 'other', studiedIn: $('studied').value, taught: $('taught').value === '1', years: Number.isFinite(num('years')) ? num('years') : null, ielts: $('t-ielts').checked && num('ielts') || 0, toefl: $('t-toefl').checked && good.tscale === '120' && num('toefl') || 0, toefl6: $('t-toefl').checked && good.tscale === '6' && num('toefl') || 0, refs: +$('refs').value || 0, done: Object.fromEntries(saved.filter(id => plans[id]?.done.length).map(id => [id, plans[id].done])), gre: $('t-gre').checked,
-  ects: $('level').value === 'bachelor' || !courses.length ? null : toEcts(sound(), num('span'), num('units')),
   docs: Object.fromEntries(Object.keys(DOCS).map(k => [k, $('d-' + k).checked])), countries: picked.length ? [...picked, 'Worldwide'] : COUNTRIES });
 
 // Can we match? Only with the needed details. Details that nobody typed and nobody is signed in for do not count
 let known = false;
 const knows = () => demo || (!lacking().length && (touched || !!user));
 // An account from before this check can hold the example's details. Only the student can say if they are theirs
-const doubt = () => { if (!user || demo || sure) return false; const { v } = state(); return isExample({ v, courses }) || (!touched && inputs.some(e => !['span'].includes(e.id) && v[e.id] !== EMPTY[e.id])); };
+const doubt = () => { if (!user || demo || sure) return false; const { v } = state(); return isExample({ v, courses }) || (!touched && inputs.some(e => v[e.id] !== EMPTY[e.id])); };
 const item = c => `<li class="${c.state}"><b>${KEYS[c.state]}</b><span>${esc(c.text)}</span></li>`;
 const left = d => d < 0 ? 'Closed' : d === 0 ? 'Closes today' : d === 1 ? 'day left' : 'days left';
 const day = iso => `${+iso.slice(8)} ${MON[iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
@@ -185,7 +184,8 @@ function heldNotes() {
     m.hidden = !on; if (on) m.textContent = `Your saved answer is “${OLD[held[e.id]] || held[e.id]}”. ${e.matches('select') ? 'It is not in our list. Please choose again.' : 'We cannot use this number. Please type it again.'}`; }
 }
 let sortOwn = true; // False while “Best match” is not possible, so the list is by date
-let regionWas = ''; // A region chosen before the page was reloaded
+let landed = false; // True just after a country was chosen
+let countryWas = ''; // A country chosen before the page was reloaded
 function draw() {
   settle(); heldNotes(); const p = profile(), need = lacking(); known = knows();
   const ask = doubt(), offer = known && !demo && !user && online;
@@ -198,7 +198,7 @@ function draw() {
   for (const e of document.querySelectorAll('.own')) e.hidden = !!$('scale').value;
   for (const [k, id] of [['ielts', 'ielts'], ['toefl', 'toefl'], ['gre', 'greS']]) $(id).parentNode.hidden = !$('t-' + k).checked;
   $('tscale').parentNode.hidden = !$('t-toefl').checked; $('toefl').placeholder = `For example ${$('tscale').value === '6' ? '4.5' : '90'}`;
-  subjects(); where2go();
+  where2go();
   $('d-waec').parentNode.hidden = !WA.includes(p.nat);
 
   // Matches
@@ -214,18 +214,20 @@ function draw() {
   if (!known) all = bookmarks(PROGRAMMES.filter(s => p.countries.includes(s.country) && !applied(s.id)), PROGRAMMES.map(s => s.id), p).filter(x => (x.days === null || x.days >= 0) && !(x.s.part?.after && x.s.missed >= 0));
   const sortNow = $('sort').value; $('sort').options[0].hidden = $('sort').options[0].disabled = !known; $('noielts').options[1].hidden = $('noielts').options[1].disabled = !known; if (!known && $('noielts').value === '1') $('noielts').value = '';
   if (!known && sortNow === 'match') { $('sort').value = 'date'; sortOwn = false; } else if (known && !sortOwn) { $('sort').value = 'match'; sortOwn = true; }
-  const regions = [...new Set(all.map(x => x.s.region))].filter(r => r !== 'Nationwide').sort(), r0 = $('region').value || regionWas; regionWas = '';
-  $('region').innerHTML = '<option value="">All states and regions</option>' + regions.map(r => `<option>${r}</option>`).join('');
-  $('region').value = regions.includes(r0) ? r0 : '';
+  // The countries of the chosen part of the world
+  const part = $('place').value, many = c => /several/.test(c), lands = [...(picked.length ? picked : COUNTRIES.filter(c => c !== 'Worldwide'))].sort((a, b) => many(a) - many(b) || a.localeCompare(b)), c0 = $('country').value || countryWas; countryWas = '';
+  $('country').innerHTML = `<option value="">${part === 'own' ? 'All my countries' : part === 'all' ? 'All countries' : 'All countries in ' + part}</option>` + lands.map(c => `<option value="${c}">${many(c) && part !== 'all' ? 'Several countries together' : c}</option>`).join('');
+  const land = $('country').value = lands.includes(c0) ? c0 : '';
   const q = $('q').value.trim(), { test, close } = finder(PROGRAMMES, q);
-  all = all.filter(x => (!$('region').value || x.s.region === $('region').value) && (!$('noielts').value || ($('noielts').value === 'later' ? x.s.englishTiming === 'enrol' : x.noIelts)) && test(x.s));
+  all = all.filter(x => (!land || x.s.country === land) && (!$('noielts').value || ($('noielts').value === 'later' ? x.s.englishTiming === 'enrol' : x.noIelts)) && test(x.s));
   // Scholarships and courses without confirmed funding are never mixed or counted together
   const KINDS = { fund: ['Scholarships', x => x.s.funded], course: ['Courses without confirmed funding', x => !x.s.funded] };
   const GROUPS = !known ? { open: ['All', () => true] } : { open: ['Can apply or likely', x => !x.later && can(x)], fix: [NAMES.fix, x => !x.later && x.status === 'fix'], later: ['Opens later', x => x.later], no: [NAMES.no, x => !x.later && x.status === 'no'] };
   if (!known) tab = 'open'; $('tabs').hidden = !known;
   const pickOf = (k, g) => all.filter(x => KINDS[k][1](x) && GROUPS[g][1](x));
-  // A search opens the tab that holds its results
-  if (q && !find && !pickOf(kind, tab).length) { const other = Object.keys(KINDS).sort(k => k === kind ? -1 : 1).flatMap(k => Object.keys(GROUPS).map(g => [k, g])).find(([k, g]) => pickOf(k, g).length); if (other) [kind, tab] = other; }
+  // A search, or a newly chosen country, opens the first tab that holds results
+  const jump = landed; landed = false;
+  if ((q || jump) && !find && !pickOf(kind, tab).length) { const other = Object.keys(KINDS).sort(k => k === kind ? -1 : 1).flatMap(k => Object.keys(GROUPS).map(g => [k, g])).find(([k, g]) => pickOf(k, g).length); if (other) [kind, tab] = other; }
   const n = k => pickOf(kind, 'open').filter(x => x.status === k).length, good = n('ready') + n('ask'), found = all.filter(KINDS[kind][1]).length, noun = c => kind === 'fund' ? c === 1 ? 'scholarship' : 'scholarships' : c === 1 ? 'course' : 'courses';
   $('head').textContent = q && !good && found ? 'Search results' : n('ready') ? `${n('ready')} ${noun(n('ready'))} ready to apply${n('ask') ? `, ${n('ask')} possible` : ''}` : n('ask') ? `${n('ask')} possible ${noun(n('ask'))}` : `No ${noun(2)} you can apply to yet`;
   $('sub').textContent = q && !good && found ? 'Found, but not one you can apply to yet. See why below.' : n('ready') ? `You meet every rule we found for ${n('ready')}.${n('ask') ? ` ${n('ask')} more ${n('ask') === 1 ? 'looks' : 'look'} possible, with details to confirm.` : ''}` : n('ask') ? 'Open “Rules” on the first one, and confirm its open points on the official page.' : 'See “What if?” for the change that opens the most, or try more places.';
@@ -234,13 +236,13 @@ function draw() {
   $('tell').innerHTML = known ? '<p>These details are only on this device. <a href="#account">Create an account to save these</a></p>' : `<p>${touched && need.length ? `Almost there. To see which ones fit you, add ${esc(listed(need.map(n => n[1])))}.` : 'Add your details to see which ones fit you.'}</p><a class="btn" href="#profile">Add my details</a>`;
   if (known && good && $('sort').value === 'fund') $('sub').textContent += ' Full funding comes first. Where the amount is not confirmed, it comes later.';
   if (close && found) $('sub').textContent = `No exact match for “${q}”, so these are close spellings. ` + $('sub').textContent;
-  const on = ['region', 'noielts'].filter(id => $(id).value).length + ($('place').value !== 'all') + (tab !== 'open'); $('filtB').textContent = on ? `Filters (${on} on)` : 'Filters';
+  const on = ['country', 'noielts'].filter(id => $(id).value).length + ($('place').value !== 'all') + (tab !== 'open'); $('filtB').textContent = on ? `Filters (${on} on)` : 'Filters';
   const pressed = (pre, data, k, t, c, now) => `<button type="button" id="${pre}${k}" data-${data}="${k}" aria-pressed="${k === now}">${t} <span>${c}</span></button>`;
   $('kinds').innerHTML = Object.entries(KINDS).map(([k, [t]]) => pressed('kind-', 'kind', k, t, pickOf(k, tab).length, kind)).join('');
   $('tabs').innerHTML = Object.entries(GROUPS).map(([g, [t]]) => pressed('tab-', 'tab', g, t, pickOf(kind, g).length, tab)).join('');
   const got = q ? PROGRAMMES.filter(s => applied(s.id) && test(s)) : [];
   const show = sortBy(pickOf(kind, tab), $('sort').value), some10 = show.slice(0, limit);
-  $('list').innerHTML = page !== 'matches' ? '' : some10.map(x => card(x)).join('') || `<div class="empty"><p>${q && got.length ? `You already applied to ${esc(got[0].name)}. It is under Bookmarks, in Applied.` : q ? `Nothing found for “${esc(q)}” ${known ? 'with your level, course and places' : 'here'}.` : !known ? 'Nothing open here right now. Try another part of the world.' : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more places, or look under “Something missing”.'}</p><div class="row">${q && $('place').value === 'all' ? '<button type="button" class="btn" data-go="clear">Clear the search</button>' : picked.length || on ? '<button type="button" class="btn" data-go="all">Search everywhere</button>' : ''}${q ? '' : tab === 'open' && pickOf(kind, 'fix').length ? '<button type="button" class="btn line" data-tab="fix">See what is missing</button>' : ''}</div></div>`;
+  $('list').innerHTML = page !== 'matches' ? '' : some10.map(x => card(x)).join('') || `<div class="empty"><p>${q && got.length ? `You already applied to ${esc(got[0].name)}. It is under Bookmarks, in Applied.` : q ? `Nothing found for “${esc(q)}” ${known ? 'with your level, course and places' : 'here'}.` : !known ? 'Nothing open here right now. Try another part of the world.' : land ? `Nothing ${many(land) ? 'here' : 'for ' + land + ' here'}. ${all.length ? 'Look under the other tabs.' : 'We have no programme there for your level and course yet.'}` : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more places, or look under “Something missing”.'}</p><div class="row">${q && $('place').value === 'all' ? '<button type="button" class="btn" data-go="clear">Clear the search</button>' : picked.length || on ? '<button type="button" class="btn" data-go="all">Search everywhere</button>' : ''}${q ? '' : tab === 'open' && pickOf(kind, 'fix').length ? '<button type="button" class="btn line" data-tab="fix">See what is missing</button>' : ''}</div></div>`;
   $('moreB').hidden = !!find || show.length <= PER; $('moreT').textContent = `Showing ${some10.length} of ${show.length}`; $('moreGo').hidden = some10.length >= show.length;
   $('foot').textContent = `${PROGRAMMES.length} programmes in the database, list updated ${CHECKED}.`;
 
@@ -403,8 +405,8 @@ for (const k of DIALOGS) { $(k).addEventListener('click', e => { if (e.target ==
   $(k).addEventListener('close', () => { if (history.state?.win) history.back(); }); }
 try { history.scrollRestoration = 'manual'; } catch {}
 const keepSpot = () => { spot[page + (page === 'matches' && find ? '-one' : '')] = scrollY; };
-const LOOKING = KEY + '-view', remember = () => { keepSpot(); try { sessionStorage.setItem(LOOKING, JSON.stringify({ kind, tab, limit, spot, sort: sortOwn ? $('sort').value : 'match', region: $('region').value, noielts: $('noielts').value, q: $('q').value })); } catch {} };
-const recall = () => { try { const v = JSON.parse(sessionStorage.getItem(LOOKING)); if (!v) return; kind = v.kind === 'course' ? 'course' : 'fund'; if (['open', 'fix', 'later', 'no'].includes(v.tab)) tab = v.tab; limit = Math.max(PER, +v.limit || PER); Object.assign(spot, v.spot); for (const k of ['sort', 'noielts', 'q']) $(k).value = v[k] || ''; if ($('sort').selectedIndex < 0) $('sort').value = 'match'; regionWas = v.region || ''; } catch {} };
+const LOOKING = KEY + '-view', remember = () => { keepSpot(); try { sessionStorage.setItem(LOOKING, JSON.stringify({ kind, tab, limit, spot, sort: sortOwn ? $('sort').value : 'match', country: $('country').value, noielts: $('noielts').value, q: $('q').value })); } catch {} };
+const recall = () => { try { const v = JSON.parse(sessionStorage.getItem(LOOKING)); if (!v) return; kind = v.kind === 'course' ? 'course' : 'fund'; if (['open', 'fix', 'later', 'no'].includes(v.tab)) tab = v.tab; limit = Math.max(PER, +v.limit || PER); Object.assign(spot, v.spot); for (const k of ['sort', 'noielts', 'q']) $(k).value = v[k] || ''; if ($('sort').selectedIndex < 0) $('sort').value = 'match'; countryWas = v.country || ''; } catch {} };
 addEventListener('pagehide', remember); document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); });
 function go(to, back, one = '') {
   to = PAGES.includes(to) ? to : 'home'; if (started) keepSpot();
@@ -422,10 +424,10 @@ function go(to, back, one = '') {
 }
 // The first wrong number on a step, with the keyboard placed on it
 function stuck(n) {
-  const row = n === 1 && [...$('rows').querySelectorAll('[aria-invalid]')][0], hit = LIMITS.find(([, wrong, at]) => at === n && wrong()), e = hit ? $(hit[0][0]) : row;
-  if (!e) return false; if (e === row) $('listBox').open = true;
+  const hit = LIMITS.find(([, wrong, at]) => at === n && wrong()); if (!hit) return false;
+  const e = $(hit[0][0]);
   // With your own scale, the wrong part can be the best grade or the lowest pass
-  const at = hit?.[0][0] === 'grade' && !$('scale').value && $('grade').value !== '' ? ['best', 'pass'].map($).find(x => x.value === '') || e : hit?.[0][0] === 'grade' && $('scale').value === '-' ? $('scale') : e;
+  const at = hit[0][0] === 'grade' && !$('scale').value && $('grade').value !== '' ? ['best', 'pass'].map($).find(x => x.value === '') || e : hit[0][0] === 'grade' && $('scale').value === '-' ? $('scale') : e;
   at.focus(); at.scrollIntoView({ block: 'center' }); return true;
 }
 const focusPage = () => $(page).querySelector('div:not([hidden]) > h1, h1')?.focus({ preventScroll: true });
@@ -452,26 +454,8 @@ function where2go() {
 $('places').addEventListener('change', e => { e.stopPropagation(); const d = e.target.dataset, on = e.target.checked, l = d.all ? CONTINENTS[d.all] : [d.c];
   picked = on ? [...new Set([...picked, ...l])] : picked.filter(c => !l.includes(c)); change(); });
 
-// Courses from the transcript, counted per subject area
-const rowHtml = (c, i) => `<div class="course"><input data-i="${i}" data-k="title" value="${esc(c.title)}" aria-label="Course name" placeholder="Course name"><select data-i="${i}" data-k="subject" aria-label="Subject of ${esc(c.title || 'this course')}">${Object.entries(SUBJECTS).map(([k, [n]]) => `<option value="${k}" ${k === c.subject ? 'selected' : ''}>${n}</option>`).join('')}</select><input data-i="${i}" data-k="units" type="number" inputmode="decimal" min="0.5" max="60" step="0.5" value="${c.units ?? ''}" aria-label="Credit units of ${esc(c.title || 'this course')}" placeholder="Units"><button type="button" data-drop="${i}" aria-label="Remove ${esc(c.title || 'this course')}">×</button><small class="err warn" role="alert" ${c.units == null || unitOk(c.units) ? 'hidden' : ''}>${UNIT}</small></div>`;
-const listCourses = () => $('rows').innerHTML = courses.map(rowHtml).join('');
-function subjects() {
-  $('courses').hidden = !courses.length; $('addFirst').hidden = !!courses.length; if (!courses.length) return;
-  const e = toEcts(sound(), num('span'), num('units')), blank = sound().filter(c => !c.units).length, l = e ? Object.entries(e.areas).filter(([k, v]) => v > 0 && k !== 'other').sort((a, b) => b[1] - a[1]) : [];
-  $('bars').innerHTML = l.map(([k, v]) => `<div class="bar"><b>${AREAS[k]}</b><span>${Math.round(v)} ECTS</span><i><u style="width:${v / l[0][1] * 100}%"></u></i><small>${esc([...new Set(courses.filter(c => SUBJECTS[c.subject]?.[1] === k && c.units).map(c => SUBJECTS[c.subject][0]))].filter(n => n !== AREAS[k]).join(', '))}</small></div>`).join('') || '<p>Add the credit units of your courses to see this.</p>';
-  $('ectsT').textContent = `This is an estimate. ECTS counts 60 credits for each full-time year, so we scale your units to a ${$('span').value}-year degree. The university makes the final decision.`;
-  $('listT').textContent = `Check your ${courses.length} ${courses.length === 1 ? 'course' : 'courses'}${blank ? `: ${blank} without units` : ''}`;
-}
-const addCourse = () => { courses.push({ code: '', title: '', units: null, subject: 'other' }); listCourses(); $('listBox').open = true; change(); $('rows').lastElementChild.querySelector('input').focus(); };
-$('addFirst').onclick = $('addRow').onclick = addCourse;
-$('clearRows').onclick = () => { courses = []; $('units').value = ''; listCourses(); change(); $('scan').textContent = 'Your courses were removed.'; $('file').focus(); };
-$('rows').addEventListener('input', e => { e.stopPropagation(); const { i, k } = e.target.dataset, c = courses[i], v = e.target.value; c[k] = k === 'units' ? unitOk(+v) ? +v : null : v;
-  if (k === 'units') { const bad = e.target.validity.badInput || (v !== '' && !unitOk(+v)); bad ? e.target.setAttribute('aria-invalid', 'true') : e.target.removeAttribute('aria-invalid'); e.target.parentNode.querySelector('.err').hidden = !bad; }
-  // Typing a name picks the subject, until the student picks one
-  if (k === 'subject') c.set = true; if (k === 'title' && !c.set) { c.subject = subjectOf(v, c.code); e.target.nextElementSibling.value = c.subject; } change(); });
-$('rows').addEventListener('click', e => { const i = e.target.dataset.drop; if (i === undefined) return; courses.splice(i, 1); listCourses(); change(); ($('rows').children[Math.min(i, courses.length - 1)]?.querySelector('button') || $('addFirst')).focus(); });
 const change = () => { touched = true; store(); push(); draw(); };
-$('form').addEventListener('input', e => { if (e.target.id === 'file') return;
+$('form').addEventListener('input', e => { 
   if (e.target.id === 'scale' && $('scale').value) [$('best').value, $('pass').value] = $('scale').value === '-' ? ['', ''] : $('scale').value.split(',');
   if (e.target.id === 'tscale') $('toefl').value = ''; // A score means nothing on the other scale
   if (/^t-/.test(e.target.id) && e.target.checked) { change(); return $({ 't-ielts': 'ielts', 't-toefl': $('tscale').value ? 'toefl' : 'tscale', 't-gre': 'greS' }[e.target.id]).focus(); }
@@ -482,11 +466,11 @@ function toGap(say) {
   toStep(gap[2]); $(gap[0]).focus({ preventScroll: true }); $(gap[0]).scrollIntoView({ block: 'center' });
   toast(l.length === NEED.length && !say ? '' : `<span>To see your matches, add ${esc(listed(l.map(n => n[1])))}.</span>`); return true;
 }
-$('form').addEventListener('submit', e => { e.preventDefault(); if (stuck(step)) return; if (step === 3 && toGap(true)) return; if (step === 3) { spot.matches = 0; limit = PER; go('matches'); focusPage(); } else { toStep(step + 1); scrollTo(0, 0); $('steps').children[step].focus({ preventScroll: true }); } });
+$('form').addEventListener('submit', e => { e.preventDefault(); if (stuck(step)) return; if (step === 3 && toGap(true)) return; if (step === 3) { spot.matches = 0; limit = PER; landed = !!$('country').value; go('matches'); focusPage(); } else { toStep(step + 1); scrollTo(0, 0); $('steps').children[step].focus({ preventScroll: true }); } });
 $('back').onclick = () => { toStep(step - 1); $('steps').children[step].focus({ preventScroll: true }); };
 $('none').onclick = () => { picked = []; change(); $('places').querySelector('button').focus(); };
-$('place').onchange = () => { const v = $('place').value; if (v !== 'own') pick(v === 'all' ? [] : CONTINENTS[v]); };
-for (const id of ['region', 'noielts', 'sort']) $(id).addEventListener('input', () => { if (id === 'sort') sortOwn = true; limit = PER; draw(); });
+$('place').onchange = () => { const v = $('place').value; $('country').value = ''; if (v !== 'own') pick(v === 'all' ? [] : CONTINENTS[v]); };
+for (const id of ['country', 'noielts', 'sort']) $(id).addEventListener('input', () => { if (id === 'sort') sortOwn = true; if (id === 'country') { kind = 'fund'; tab = 'open'; landed = true; } limit = PER; draw(); });
 $('moreGo').onclick = () => { const from = limit; limit += PER; draw(); const c = $('list').children[from]; c.tabIndex = -1; c.focus({ preventScroll: true }); };
 $('demoX').onclick = () => { demoOff(); focusPage(); toast('<span>The demo is off. Nothing from it was saved.</span>'); };
 $('bell').onclick = () => openWindow('bells');
@@ -509,7 +493,7 @@ document.addEventListener('click', e => {
   else if (d.btab) { bTab = d.btab; toast(''); draw(); $('b-' + bTab).focus(); }
   else if (d.planOf) { e.preventDefault(); opened.add('plan-' + d.planOf); draw(); const c = $('p-' + d.planOf); c.scrollIntoView({ block: 'start' }); c.querySelector('.plan summary').focus({ preventScroll: true }); }
   else if (d.scores) { e.preventDefault(); toStep(3); go('profile'); $('t-ielts').focus(); $('t-ielts').scrollIntoView({ block: 'center' }); }
-  else if (d.go) { const c = d.go; limit = PER; spot.matches = 0; kind = 'fund'; if (find) go('matches'); $('region').value = ''; if (c === 'clear') { $('q').value = ''; tab = 'open'; } if (c === 'all' || c === 'clear') { $('noielts').value = ''; tab = 'open'; } else $('q').value = ''; pick(c === 'all' || c === 'clear' ? [] : CONTINENTS[c]); if (page === 'home') { tab = 'open'; go('matches'); focusPage(); } }
+  else if (d.go) { const c = d.go; limit = PER; spot.matches = 0; kind = 'fund'; if (find) go('matches'); $('country').value = ''; if (c === 'clear') { $('q').value = ''; tab = 'open'; } if (c === 'all' || c === 'clear') { $('noielts').value = ''; tab = 'open'; } else $('q').value = ''; pick(c === 'all' || c === 'clear' ? [] : CONTINENTS[c]); if (page === 'home') { tab = 'open'; go('matches'); focusPage(); } }
   else if (d.place) { openPlace = openPlace === d.place ? '' : d.place; where2go(); }
   else if (d.kind) { kind = d.kind; limit = PER; draw(); $('kind-' + kind).focus({ preventScroll: true }); }
   else if (d.tab) { const own = t.id; tab = d.tab; limit = PER; draw(); (own ? $('tab-' + tab) : $('head')).focus(); }
@@ -558,8 +542,8 @@ let edits = 0;
 const save = () => { clearTimeout(timer); timer = null; return queue = queue.then(() => { const n = edits; return api('PUT', 'account', mine()).then(d => { if (user?.email === d.user.email) user.details = d.user.details; if (edits === n) flag(false); }); }).catch(lost); };
 const push = () => { if (demo) return; edits++; if (user || owner()) flag(true); if (!user) return; clearTimeout(timer); timer = setTimeout(save, 600); };
 addEventListener('pagehide', () => { if (timer) save(); });
-const show = d => { load(JSON.parse(JSON.stringify(d))); listCourses(); };
-const same = (a, b) => { const f = d => JSON.stringify([Object.entries(d.v).sort(), [...d.picked].sort(), d.courses.map(c => [c.code, c.title, c.units, c.subject])]); return f(a) === f(b); };
+const show = d => { load(JSON.parse(JSON.stringify(d))); };
+const same = (a, b) => { const f = d => JSON.stringify([Object.entries(d.v).filter(([k]) => !GONE.includes(k)).sort(), [...d.picked].sort(), d.courses.map(c => [c.code, c.title, c.units, c.subject])]); return f(a) === f(b); };
 // The demo: the example's details stay in this page only. Leaving it brings back what the student has on this device
 const DEMO = KEY + '-demo', demoFlag = on => { try { on ? sessionStorage.setItem(DEMO, '1') : sessionStorage.removeItem(DEMO); } catch {} };
 const fresh = () => { opened = new Set(); wiReset(); limit = PER; slide = 0; tab = 'open'; bTab = 'todo'; toast(''); };
@@ -673,7 +657,7 @@ $('cOut').addEventListener('input', e => { const { cost, of } = e.target.dataset
 // Motivation letter. The outline is made here on the device. The AI part only shows when the server has it switched on.
 let letterOf = null, letterNow = [], aiOn = null, fuller = false;
 const notes = () => ({ why: $('lWhy').value.trim(), did: $('lDid').value.trim(), goal: $('lGoal').value.trim() });
-const about = () => { const p = profile(), best = [...courses].filter(c => c.title && c.subject !== 'other').sort((a, b) => (b.units || 0) - (a.units || 0)).slice(0, 5).map(c => c.title); return { level: p.level, field: FIELDS[p.field] || '', place: $('studied').value, grade: Number.isFinite(p.grade) ? `${p.grade} out of ${p.best}` : '', years: p.years || 0, courses: best, notes: notes() }; };
+const about = () => { const p = profile(); return { level: p.level, field: FIELDS[p.field] || '', place: $('studied').value, grade: Number.isFinite(p.grade) ? `${p.grade} out of ${p.best}` : '', years: p.years || 0, notes: notes() }; };
 function showLetter(l) { letterNow = l; const t = asText(letterOf, l), n = t.split(GAP).length - 1, mark = x => esc(x).replaceAll(esc(GAP), `<mark>${esc(GAP)}</mark>`);
   $('lOut').innerHTML = l.map(x => `<section><h3>${esc(x.title)}</h3><ul>${x.points.map(p => `<li>${mark(p)}</li>`).join('')}</ul></section>`).join('');
   $('lGaps').textContent = (n ? `${n} ${n === 1 ? 'place needs' : 'places need'} your own example. ` : '') + 'Check the official page for the length and questions they want. This outline is not saved, so copy or download it.'; }
@@ -683,7 +667,7 @@ const TYPED = KEY + '-letter'; let typedL; const recallTyped = () => { typedL = 
 const keepTyped = () => { typedL = { did: $('lDid').value, goal: $('lGoal').value, why: { ...typedL.why, [letterOf.id]: $('lWhy').value } }; if (!demo) try { sessionStorage.setItem(TYPED, JSON.stringify(typedL)); } catch {} };
 const forgetTyped = () => { typedL = { why: {} }; for (const k of ['lWhy', 'lDid', 'lGoal', 'rText']) $(k).value = ''; try { sessionStorage.removeItem(TYPED); } catch {} };
 // Signing out also clears the name, the search and what was open
-const forgetLook = () => { $('joinForm').reset(); $('who').textContent = ''; $('pwUser').value = ''; $('pwForm').reset(); for (const k of ['q', 'region', 'noielts']) $(k).value = ''; $('sort').value = 'match'; kind = 'fund'; fresh(); toStep(0); try { sessionStorage.removeItem(LOOKING); } catch {} };
+const forgetLook = () => { $('joinForm').reset(); $('who').textContent = ''; $('pwUser').value = ''; $('pwForm').reset(); for (const k of ['q', 'country', 'noielts']) $(k).value = ''; $('sort').value = 'match'; kind = 'fund'; fresh(); toStep(0); try { sessionStorage.removeItem(LOOKING); } catch {} };
 async function openLetter(id) { $('lWhy').value = typedL.why[id] || ''; letterOf = PROGRAMMES.find(s => s.id === id); $('lFor').textContent = `${letterOf.name}, ${letterOf.uni}` + (demo ? '. This uses the example student’s details.' : known ? '' : '. Add your details first, and we fill in more for you.'); $('lMsg').textContent = ''; $('lYes').checked = false; $('lGo').disabled = true; drawLetter(); $('lAi').hidden = !(aiOn && user); openWindow('letter');
   if (online && user && aiOn === null) try { aiOn = (await api('GET', 'letter')).on; $('lAi').hidden = !(aiOn && user); } catch {} }
 for (const id of ['lWhy', 'lDid', 'lGoal']) $(id).addEventListener('input', () => { keepTyped(); if (fuller) $('lMsg').textContent = 'This is the simple outline again, with your new words.'; drawLetter(); });
@@ -696,22 +680,7 @@ $('lGo').onclick = async () => { if (demo) return $('lMsg').textContent = NODEMO
   try { const d = await api('POST', 'letter', { id: s.id, agree: $('lYes').checked, details: about() }); if (letterOf === s) { showLetter(d.sections); fuller = true; $('lMsg').textContent = 'Here is the fuller outline. Check that every line is true before you use it.'; } } catch (e) { $('lMsg').textContent = e.message; }
   $('lGo').disabled = !$('lYes').checked; };
 
-// Transcript: scan.js gets the text, transcript.js finds the courses, and the student checks the list
-$('file').addEventListener('change', async e => {
-  const files = [...e.target.files], say = t => $('scan').textContent = t; if (!files.length) return;
-  $('file').disabled = true; say('Reading your transcript…');
-  try {
-    const text = await scan(files, say, t => readCourses(t).length > 4), got = readGrade(text), list = readCourses(text), out = [];
-    if (list.length) { courses = list; const n = readTotal(text, list), u = list.reduce((s, c) => s + (c.units || 0), 0); $('units').value = n || u || ''; $('listBox').open = false; listCourses();
-      out.push(`Found ${list.length} ${list.length === 1 ? 'course' : 'courses'} and ${u} credit units.`, 'Check the list below, because reading is not perfect.'); }
-    if (got) { const o = got.best && [...$('scale').options].find(o => o.value && +o.value.split(',')[0] === got.best);
-      if (o) { $('scale').value = o.value; [$('best').value, $('pass').value] = o.value.split(','); } if (o || (!got.best && got.grade <= num('best'))) { $('grade').value = got.grade; out.push(`We also filled in your grade: ${got.grade}.`); } }
-    if (list.length || got) { $('d-transcript').checked = true; change(); }
-    say(!text.trim() ? 'We could not see any text. Try a sharper photo in good light, or type your courses.' : list.length ? out.join(' ') : (got ? out.join(' ') + ' ' : '') + 'We could not find a list of courses. Try a sharper, straight photo of each page, or type your courses.');
-  } catch (x) { say(x?.name === 'PasswordException' ? 'This PDF is locked with a password. Save a copy without one, or upload photos of the pages.' : x?.message === 'type' ? 'This kind of file cannot be read here. Save it as a PDF, JPG or PNG and try again.' : 'That file could not be read. Check your internet, try again, or type your courses.'); }
-  $('file').disabled = false; e.target.value = '';
-});
-const start = d => { load(d); planned(); listCourses(); toStep(0); recall(); const one = PROGRAMMES.some(s => s.id === history.state?.one) ? history.state.one : '';
+const start = d => { load(d); planned(); toStep(0); recall(); const one = PROGRAMMES.some(s => s.id === history.state?.one) ? history.state.one : '';
   let on = false; try { on = !!sessionStorage.getItem(DEMO); } catch {} if (on) demoOn();
   go(location.hash.startsWith('#login-') ? 'account' : location.hash.slice(1), true, location.hash === '#matches' ? one : ''); if (history.state?.win) history.back(); connect(); };
 window.claude?.hot?.snapshot?.(() => demo ? real : state());

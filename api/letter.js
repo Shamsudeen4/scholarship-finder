@@ -17,7 +17,7 @@ module.exports = route({
     const [n] = await query(`select count(*) filter (where who = $1)::int mine, count(*)::int every from tries where ip = 'letter' and created > now() - interval '1 day'`, [who]);
     if (n.mine > EACH || n.every > ALL) return res.status(429).json({ error: n.mine > EACH ? `You can use the AI helper ${EACH} times a day. Try again tomorrow.` : 'The AI helper is busy today. Try again tomorrow.' });
     const years = Number(d.years), notes = d.notes && typeof d.notes === 'object' ? d.notes : {};
-    try { res.status(200).json({ sections: await writer.write(s, { level: d.level, field: line(d.field, 60), place: line(d.place, 60), grade: line(d.grade, 40), years: years > 0 && years <= 60 ? years : 0, courses: (Array.isArray(d.courses) ? d.courses : []).slice(0, 5).map(c => line(c, 120)).filter(Boolean), notes: { why: line(notes.why, 600), did: line(notes.did, 600), goal: line(notes.goal, 600) } }) }); }
+    try { res.status(200).json({ sections: await writer.write(s, { level: d.level, field: line(d.field, 60), place: line(d.place, 60), grade: line(d.grade, 40), years: years > 0 && years <= 60 ? years : 0, notes: { why: line(notes.why, 600), did: line(notes.did, 600), goal: line(notes.goal, 600) } }) }); }
     catch (e) { console.error('letter:', e.status || '', e.message); res.status(502).json({ error: 'The AI helper did not answer. Your outline is still here, so you can go on without it.' }); }
   },
 });

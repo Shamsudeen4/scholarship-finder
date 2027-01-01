@@ -68,25 +68,11 @@ function englishFor(s, p) {
 }
 
 const AREA = { maths:'maths and statistics', computing:'computer science', natural:'natural sciences', health:'health or nutrition', mechanics:'mechanics, heat and fluids', economics:'economics', data:'maths, statistics and computer science', physics:'physics', electrical:'electronics or information technology' };
-const PARTS = { natural: ['physics', 'chemistry', 'biology'], data: ['maths', 'computing'] };
 const TOPIC = { algebra:'linear algebra', calculus:'calculus', statistics:'statistics and probability', discrete:'discrete maths', programming:'programming', algorithms:'algorithms and data structures', theory:'theory of computing', architecture:'computer architecture', networks:'computer networks', software:'software engineering', databases:'databases', maths:'maths' };
 const and = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0];
-// Credits in one subject, from the student's transcript. Our count is an estimate, so a small gap only asks to confirm.
-function checkCredits(x, p) {
-  const e = p.ects, rule = `${x.min} ECTS in ${AREA[x.of]}`;
-  if (!e) return ['ask', `Needs ${rule}. Upload your transcript to check.`];
-  const have = (PARTS[x.of] || [x.of]).reduce((n, a) => n + (e.areas[a] || 0), 0), part = have / e.total, close = have >= x.min * .75;
-  // Some universities accept a share of the degree when it has no ECTS. Less than that is for them to decide.
-  if (x.share && e.local && e.years >= 4 && close) return [part >= x.share ? 'ok' : 'ask', `By our estimate, about ${Math.round(part * 100)}% of your degree is ${AREA[x.of]}. About two thirds is enough for a four-year degree without ECTS.` + (part >= x.share ? '' : ' With less, ask the department.')];
-  const text = `By our estimate, you have about ${Math.round(have)} ECTS in ${AREA[x.of]}. They want ${x.min}.`;
-  return have >= x.min ? ['ok', text] : x.soft ? ['ask', text + ' ' + (x.soft === true ? 'Some degrees are excused, so see the note below.' : x.soft)] : close ? ['ask', text + ' It is close, so ask the department.'] : e.sure ? ['no', text] : ['ask', text + ' We may have missed some courses, so check your list.'];
-}
-function checkCourses(r, p) {
-  const names = l => and(l.map(k => TOPIC[k])), verb = r.advised ? 'They recommend' : 'They want';
-  if (!p.ects) return ['ask', `${verb} courses in ${names(r.courses)}. Upload your transcript to check.`];
-  const miss = r.courses.filter(k => k === 'maths' ? !p.ects.areas.maths : !(k in p.ects.topics));
-  return miss.length ? ['ask', `${verb} courses in ${names(r.courses)}. We did not see ${names(miss)} in your transcript.`] : ['ok', `Your transcript shows the courses they ${r.advised ? 'recommend' : 'want'}: ${names(r.courses)}.`];
-}
+// Credits and courses a university wants. We do not ask for a transcript, so the student compares these with their own
+const creditText = x => `Needs ${x.min} credits (ECTS) in ${AREA[x.of]}.${x.share ? ' For a four-year degree without ECTS, about two thirds of your courses is enough.' : typeof x.soft === 'string' ? ' ' + x.soft : x.soft ? ' Some degrees are excused.' : ''}`;
+const courseText = r => `${r.advised ? 'They recommend' : 'They want'} courses in ${and(r.courses.map(k => TOPIC[k]))}.`;
 
 // The one-line label on a card. It is made from the same result as the rules list, so the two can never disagree.
 function englishLabel([state, , route], e, p) {
@@ -115,8 +101,8 @@ function match(s, p) {
     else add(r.soft ? 'ask' : 'no', `Your grade is about ${g.toFixed(1)} in Germany and the cutoff is ${r.german}.` + (r.soft ? ' ' + r.soft : '')); }
   if (r.pct) { const min = r.pctHealth && p.field === 'health' ? r.pctHealth : r.pct[p.level] ?? r.pct, v = percent(p.grade, p.best, p.pass), label = r.pctText || min + '%';
     v === null ? add('ask', `Needs at least ${label}.`) : v >= min ? add('ok', `Your grade is ${Math.floor(v)}%. The minimum is ${label}.`) : add(r.pctSoft ? 'ask' : 'no', `Your grade is ${Math.floor(v)}% and the minimum is ${label}.` + (r.pctSoft ? ' ' + r.pctSoft : '')); }
-  for (const x of r.credits || []) add(...checkCredits(x, p));
-  if (r.courses) add(...checkCourses(r, p));
+  for (const x of r.credits || []) add('ask', creditText(x) + ' Compare with your transcript, or ask the department.');
+  if (r.courses) add('ask', courseText(r) + ' Compare with your transcript.');
   if (r.workFree?.includes(p.nat)) add('ask', 'They set no minimum hours of work for your country, but you must show proof of the work you have done.');
   else if (r.work) { const h = (p.years || 0) * 1800; p.years === null ? add('ask', `Needs ${r.work.toLocaleString('en')} hours of work experience, about ${(r.work / 1800).toFixed(1)} years full time. Add your years of work to check.`) : h >= r.work ? add('ok', `You have enough work experience (${r.work.toLocaleString('en')} hours).`) : add('no', `Needs ${r.work.toLocaleString('en')} hours of work experience, about ${(r.work / 1800).toFixed(1)} years full time.`); }
   const english = englishFor(s, p);
@@ -151,8 +137,8 @@ function rulesOf(s) {
   if (r.age) l.push(`The age limit is ${perLevel(r.age)}.`);
   if (r.german) l.push(`Needs a German grade of ${r.german} or better.${r.soft ? ' ' + r.soft : ''}`);
   if (r.pct) l.push(`Needs a grade of at least ${r.pctText || perLevel(r.pct, '%')}${r.pctHealth && !r.pctText ? `, or ${r.pctHealth}% for health courses` : ''}.${r.pctSoft ? ' ' + r.pctSoft : ''}`);
-  for (const x of r.credits || []) l.push(`Needs ${x.min} ECTS in ${AREA[x.of]}.`);
-  if (r.courses) l.push(`${r.advised ? 'They recommend' : 'They want'} courses in ${and(r.courses.map(k => TOPIC[k]))}.`);
+  for (const x of r.credits || []) l.push(creditText(x));
+  if (r.courses) l.push(courseText(r));
   if (r.work) l.push(`Needs ${r.work.toLocaleString('en')} hours of work experience, about ${(r.work / 1800).toFixed(1)} years full time.`);
   l.push(englishRule(s));
   if (r.gre === 'outside-europe') l.push('The GRE is needed for degrees from outside Europe.');
@@ -254,11 +240,4 @@ function bestMoves(list, p, now) {
   return moves.sort((a, b) => b.n - a.n);
 }
 
-// Finds "CGPA: 4.21 / 5.00" style grades in transcript text.
-function readGrade(text) {
-  const t = text.replace(/\s+/g, ' ');
-  const m = [...t.matchAll(/(?:cumulative\s+(?:grade\s+point\s+average|gpa)|c\.?g\.?p\.?a\.?|final\s+(?:grade|average)|overall\s+(?:average|percentage|gpa)|\bgpa\b)[^0-9]{0,30}(\d{1,3}(?:\.\d{1,2})?)\s*(%)?(?:\s*(?:\/|out of|of)\s*(\d{1,3}(?:\.\d{1,2})?))?/gi)].pop();
-  if (!m) return null;
-  return { grade: +m[1], best: m[2] ? 100 : m[3] ? +m[3] : null };
-}
-if (typeof module !== 'undefined') module.exports = { halfSent, doneOf, rulesOf, englishShort, LATER, laterText, englishFor, fundLevel, sortBy, whatIf, bestMoves, finder, checkEnglish, englishNeed, checkToefl, refsFor, refsOf, gradeProblem, germanGrade, percent, match, search, bookmarks, current, parts, reminders, calendar, googleLink, readGrade, daysLeft };
+if (typeof module !== 'undefined') module.exports = { TOPIC, halfSent, doneOf, rulesOf, englishShort, LATER, laterText, englishFor, fundLevel, sortBy, whatIf, bestMoves, finder, checkEnglish, englishNeed, checkToefl, refsFor, refsOf, gradeProblem, germanGrade, percent, match, search, bookmarks, current, parts, reminders, calendar, googleLink, daysLeft };

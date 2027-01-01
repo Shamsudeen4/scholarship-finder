@@ -77,14 +77,6 @@
 <p class="warn wide" id="conv" role="status"></p>
 <label class="f">Where did you study?<select id="studied"></select></label>
 <label class="f">Was your school taught in English?<select id="taught"><option value="-" selected>Choose</option><option value="1">Yes</option><option value="">No</option></select></label>
-<div class="wide upload"><div><h2>Check your courses</h2><p>Some universities want a number of credits (ECTS) in subjects like algebra or statistics. Add your transcript and we count them for you.</p></div>
-<div class="row"><label class="btn file">Upload transcript<input type="file" id="file" multiple accept=".pdf,.txt,image/*"></label><button type="button" class="btn line" id="addFirst">Type my courses</button></div>
-<p id="scan" role="status">PDF, scan or clear photos. The file is read on your own device and never uploaded.</p></div>
-<div class="wide courses" id="courses" hidden><h2>Your subjects in ECTS</h2><div id="bars"></div>
-<div class="three"><label class="f">Length of your degree<select id="span"><option value="3">3 years</option><option value="4" selected>4 years</option><option value="5">5 years</option><option value="6">6 years</option></select></label>
-<label class="f">Total credit units<input id="units" type="number" inputmode="numeric" min="10" max="600"></label></div>
-<p class="soft small" id="ectsT"></p>
-<details id="listBox"><summary id="listT"></summary><p class="soft small">Fix anything we read wrongly. Courses you failed are left out.</p><div id="rows"></div><div class="row"><button type="button" class="btn line" id="addRow">Add a course</button><button type="button" class="btn line" id="clearRows">Remove my courses</button></div></details></div>
 </fieldset>
 <fieldset><legend>About you</legend>
 <label class="f wide">Nationality<select id="nat"></select></label>
@@ -108,7 +100,7 @@
 <p class="row" id="one" hidden><a class="btn" href="#matches">See all my matches</a><a class="btn line" href="#profile" id="oneB">Enter my details</a></p>
 <div id="filters"><div class="tabs kinds" id="kinds" role="group" aria-label="What to show"></div>
 <div class="frow"><button type="button" class="btn line" id="filtB" aria-expanded="false" aria-controls="filt"></button><label class="sortL"><span>Sort by</span><select id="sort"><option value="match">Best match</option><option value="date">Nearest deadline</option><option value="fund">Best funding</option></select></label></div>
-<div class="filt" id="filt"><div class="sel"><select id="place" aria-label="Part of the world"></select><select id="region" aria-label="State or region"></select><select id="noielts" aria-label="IELTS"><option value="">With or without IELTS</option><option value="1">No IELTS needed for me</option></select></div>
+<div class="filt" id="filt"><div class="sel"><select id="place" aria-label="Part of the world"></select><select id="country" aria-label="Country"></select><select id="noielts" aria-label="IELTS"><option value="">With or without IELTS</option><option value="1">No IELTS needed for me</option></select></div>
 <div class="tabs" id="tabs" role="group" aria-label="Where you stand"></div></div></div><div class="list" id="list"></div><div class="moreB" id="moreB" hidden><p class="soft" id="moreT" role="status"></p><button type="button" class="btn line" id="moreGo">Show more</button></div><p class="soft small" id="foot"></p></div></section>
 
 <section class="page" id="whatif" hidden><div>
@@ -142,7 +134,7 @@
 <details id="pwBox"><summary id="pwSum"></summary><form id="pwForm"><p class="soft" id="pwWhy"></p><input type="email" id="pwUser" autocomplete="username" hidden><label class="f" id="oldBox">Current password<input id="pwOld" type="password" autocomplete="current-password" maxlength="200"></label><label class="f">New password<input id="pwNew" type="password" required minlength="8" maxlength="200" autocomplete="new-password" aria-describedby="pwTip"></label><p class="soft small" id="pwTip">At least 8 characters. Three or four random words work well.</p><label class="see"><input type="checkbox" data-see="pwOld pwNew"> Show password</label><button type="submit" class="btn" id="pwGo">Save password</button></form></details>
 <div class="row"><a class="btn" href="#bookmarks">Open my bookmarks</a><button type="button" class="btn line" id="signOut">Sign out</button><button type="button" class="btn line" id="wipe">Delete my account</button></div></div>
 <div class="note" id="other" hidden><p>This device had different details from your account. We used the ones from your account. If you choose this device’s details, anything you left empty here stays as it is in your account.</p><div class="row"><button type="button" class="btn" id="useOther">Use this device’s details</button><button type="button" class="btn line" id="dropOther">Keep my account’s details</button></div></div>
-<p class="soft small">We store your email, a scrambled form of your password that we cannot read, your bookmarks, plans and what you enter in My details, such as your grade, nationality and course list. Your transcript file is never uploaded. You can delete everything at any time.</p></div>
+<p class="soft small">We store your email, a scrambled form of your password that we cannot read, your bookmarks, plans and what you enter in My details, such as your grade and nationality. You can delete everything at any time.</p></div>
 <aside class="dark"><div><h2>What your account does</h2><ul><li>Emails you 1 week before, 3 days before and on the last day</li><li>Keeps your bookmarks, details and plans on every phone and laptop</li><li>Opens anywhere with your email and password</li></ul></div></aside></div></section>
 </main>
 <dialog id="bells" aria-labelledby="bellH"><div class="lhead"><h2 id="bellH">Upcoming deadlines</h2><button type="button" class="x" data-close="bells" aria-label="Close">×</button></div><div id="bellL"></div></dialog>
@@ -156,8 +148,8 @@
 <div class="lform"><label class="f">Why this course or school? (optional)<textarea id="lWhy" rows="2" maxlength="600"></textarea></label><label class="f">One thing you did that you are proud of (optional)<textarea id="lDid" rows="2" maxlength="600"></textarea></label><label class="f">What do you want to do after? (optional)<textarea id="lGoal" rows="2" maxlength="600"></textarea></label></div>
 <div id="lOut"></div><p class="soft small" id="lGaps"></p>
 <div class="row"><button type="button" class="btn" id="lCopy">Copy the outline</button><button type="button" class="btn line" id="lSave">Download</button></div><p class="note" id="lMsg" role="status"></p>
-<div class="lai" id="lAi" hidden><h3>Want a fuller outline?</h3><p>An AI service, Claude by Anthropic, can improve it. We would send: your level, course area, where you studied, grade, years of work, up to five course names and what you typed above. We do not send your name, email, age, nationality or transcript.</p><label class="check"><input type="checkbox" id="lYes"><span>Yes, send these details to the AI service</span></label><button type="button" class="btn line" id="lGo" disabled>Improve with AI</button></div></dialog>
+<div class="lai" id="lAi" hidden><h3>Want a fuller outline?</h3><p>An AI service, Claude by Anthropic, can improve it. We would send: your level, course area, where you studied, grade, years of work and what you typed above. We do not send your name, email, age or nationality.</p><label class="check"><input type="checkbox" id="lYes"><span>Yes, send these details to the AI service</span></label><button type="button" class="btn line" id="lGo" disabled>Improve with AI</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 <footer><p id="about"></p></footer></div></div>
-<script src="data.js"></script><script src="example.js"></script><script src="transcript.js"></script><script src="scan.js"></script><script src="match.js"></script><script src="plan.js"></script><script src="tracker.js"></script><script src="letter.js"></script><script src="app.js"></script>
+<script src="data.js"></script><script src="example.js"></script><script src="match.js"></script><script src="plan.js"></script><script src="tracker.js"></script><script src="letter.js"></script><script src="app.js"></script>
 </body></html>

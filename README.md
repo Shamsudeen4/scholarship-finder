@@ -7,16 +7,8 @@ Static site, no build step. Serve the folder (`python3 -m http.server`) and open
 - Light and dark mode: colours are variables at the top and bottom of `style.css`. The site follows the device until the student picks one.
 - `example.js`: the example student for the demo. These details are never saved.
 - `app.js`, `index.html`, `style.css`: the page.
-- `scan.js`: gets the text out of a transcript (PDF, scan or photo). It straightens the picture and removes table lines first.
-- `transcript.js`: finds the courses and units in that text, and estimates ECTS per subject.
 
-## Transcripts
-
-Transcripts are read in the student's own browser and are never uploaded. The first scan or photo downloads about 7 MB from `vendor/ocr`. Text recognition is set to English.
-
-ECTS figures are estimates: 60 ECTS for each full-time year, shared out by the student's own credit units. In `data.js`, `credits` holds a programme's minimum per subject and `courses` lists the subjects it wants to see. Only add these from the university's own page.
-
-`vendor/` holds [pdf.js](https://github.com/mozilla/pdf.js) and [tesseract.js](https://github.com/naptha/tesseract.js) (both Apache 2.0, licences in the same folder).
+In `data.js`, `credits` holds a programme's minimum per subject and `courses` lists the subjects it wants. The site shows them as rules to confirm. Only add these from the university's own page.
 
 ## Keeping the list current
 

@@ -64,7 +64,7 @@ try { load(JSON.parse(localStorage.getItem(KEY))); } catch {}
 let online = false, user = null, timer;
 const num = id => { const v = good[id] ?? $(id).value; return v === '' ? NaN : +v; };
 const profile = () => ({ nat: $('nat').value, age: num('age') || 0, level: $('level').value, field: $('field').value, grade: num('grade'), best: num('best'), pass: num('pass'),
-  studied: NATIVE.includes($('studied').value) ? 'native' : EUROPE.includes($('studied').value) ? 'europe' : 'other', studiedIn: $('studied').value, taught: !!$('taught').value, years: num('years') || 0, ielts: $('t-ielts').checked && num('ielts') || 0, toefl: $('t-toefl').checked && good.tscale === '120' && num('toefl') || 0, toefl6: $('t-toefl').checked && good.tscale === '6' && num('toefl') || 0, refs: +$('refs').value, gre: $('t-gre').checked,
+  studied: NATIVE.includes($('studied').value) ? 'native' : EUROPE.includes($('studied').value) ? 'europe' : 'other', studiedIn: $('studied').value, taught: !!$('taught').value, years: num('years') || 0, ielts: $('t-ielts').checked && num('ielts') || 0, toefl: $('t-toefl').checked && good.tscale === '120' && num('toefl') || 0, toefl6: $('t-toefl').checked && good.tscale === '6' && num('toefl') || 0, refs: +$('refs').value, done: Object.fromEntries(saved.filter(id => plans[id]?.done.length).map(id => [id, plans[id].done])), gre: $('t-gre').checked,
   ects: $('level').value === 'bachelor' || !courses.length ? null : toEcts(courses, num('span'), num('units')),
   docs: Object.fromEntries(Object.keys(DOCS).map(k => [k, $('d-' + k).checked])), countries: picked.length ? [...picked, 'Worldwide'] : COUNTRIES });
 
@@ -110,6 +110,13 @@ function planHtml(x, plan) {
   return `<details class="plan" data-id="plan-${id}" ${opened.has('plan-' + id) ? 'open' : ''}><summary>Application plan: ${plan.ready} of ${plan.total} done</summary><i class="meter" aria-hidden="true"><u style="width:${plan.ready / plan.total * 100}%"></u></i>
 ${plan.short ? '<p class="warn small">Time is short for a test. Ask if you can send your score later.</p>' : ''}<ul class="steplist">${plan.steps.map(t => stepHtml(t, id, 'card')).join('')}</ul>${x.s.deadline ? '<p class="soft small">The dates are our suggestion. Only the deadline is fixed.</p>' : '<p class="soft small">There is no closing date yet, so start with the first step.</p>'}</details>`;
 }
+// Each dated step with its own countdown
+const datesHtml = x => `<ol class="dates">${x.parts.map((t, i) => `<li class="${t.done ? 'done' : t.days < 0 ? 'gone' : i === x.s.step ? 'now' : ''}"><span><b>${esc(t.name)}</b><small>${t.wait > 0 ? `${day(t.opens)} to ${day(t.closes)}` : `Closes ${day(t.closes)}`}${t.time ? ', ' + esc(t.time) : ''}</small></span><em class="${t.done ? '' : urge(t.days)}">${t.done ? 'Done' : t.days < 0 ? 'Closed' : t.wait > 0 ? `Opens in ${t.wait} ${t.wait === 1 ? 'day' : 'days'}` : t.days ? `${t.days} ${left(t.days)}` : 'Closes today'}</em></li>`).join('')}</ol>`;
+function partDone(id, key, on) {
+  const s = PROGRAMMES.find(x => x.id === id); if (on && !saved.includes(id)) saved = [...saved, id]; const o = plans[id] ||= { from: TODAY(), done: [] };
+  o.done = on ? [...new Set([...o.done, key])] : o.done.filter(k => k !== key); store(); push(); draw();
+  const next = s.steps[+key.slice(1) + 1]; toast(on ? `<span>${esc(s.steps[+key.slice(1)].name)} is done. Next: ${esc(next.name)}, ${next.opens && next.opens > TODAY() ? 'opens ' + day(next.opens) : 'closes ' + day(next.closes)}.</span><div><button type="button" data-part="${id}" data-key="${key}" data-off="1">Undo</button></div>` : ''); $('p-' + id)?.querySelector('[data-part],[data-apply],a')?.focus({ preventScroll: true });
+}
 function card(x, plan) {
   const { s, days, status, checks } = x;
   const open = checks.filter(c => c.state !== 'ok').sort((a, b) => 'no fix ask'.indexOf(a.state) - 'no fix ask'.indexOf(b.state)), ok = checks.filter(c => c.state === 'ok');
@@ -117,9 +124,10 @@ function card(x, plan) {
   const sum = [n('no') && `${n('no')} not met`, n('fix') && `${n('fix')} missing`, n('ask') && `${n('ask')} to confirm`, `${ok.length} met`].filter(Boolean).join(', ');
   const canApply = ['ready', 'ask'].includes(status) && !s.later && wait <= 0 && !(days < 0);
   const why = open.find(c => c.state === (status === 'no' ? 'no' : 'fix'));
-  return `<article id="p-${s.id}">${flagOf(s)}<div><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${esc(x.english)}</p>${why ? `<p class="why ${why.state}">${esc(why.text)}</p>` : ''}${strip(checks)}</div>
-<div class="when">${days === null ? `<b class="${s.later ? '' : 'live'}">${s.later ? 'Opens later' : 'Open now'}</b>` : `${days > 0 ? `<p class="num ${urge(days)}">${days}</p>` : ''}<span class="${urge(days)}">${left(days)}</span><span>${day(s.deadline)}</span>`}</div>
-<div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button>${s.later || wait > 0 ? '' : `<button type="button" data-apply="${s.id}" aria-label="I applied: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>I applied</button>`}<a class="${canApply ? 'btn' : ''}" href="${esc(s.url)}" target="_blank" rel="noopener">${canApply ? 'Apply on official site' : 'Official page'}</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink({ s, days }))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}</div>
+  const many = s.steps && x.parts, mid = many && s.step < many.length - 1;
+  return `<article id="p-${s.id}">${flagOf(s)}<div><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${esc(x.english)}</p>${why ? `<p class="why ${why.state}">${esc(why.text)}</p>` : ''}${strip(checks)}${many ? datesHtml(x) : ''}</div>
+<div class="when">${days === null ? `<b class="${s.later ? '' : 'live'}">${s.later ? 'Opens later' : 'Open now'}</b>` : `${days > 0 ? `<p class="num ${urge(days)}">${days}</p>` : ''}<span class="${urge(days)}">${left(days)}</span><span>${day(s.deadline)}</span>${many ? `<small>${esc(s.part.name)}</small>` : ''}`}</div>
+<div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button>${s.later || wait > 0 ? '' : mid ? `<button type="button" data-part="${s.id}" data-key="s${s.step}" aria-label="Step ${s.step + 1} done: ${esc(s.part.name)}, ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>Step ${s.step + 1} done</button>` : `<button type="button" data-apply="${s.id}" aria-label="I applied: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>I applied</button>`}<a class="${canApply ? 'btn' : ''}" href="${esc(s.url)}" target="_blank" rel="noopener">${canApply ? 'Apply on official site' : 'Official page'}</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink(x))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}</div>
 ${page === 'bookmarks' ? planHtml(x, plan) : ''}<details data-id="${s.id}" ${opened.has(s.id) ? 'open' : ''}><summary>Rules: ${sum}</summary><ul>${[...open, ...ok].map(item).join('')}</ul><p class="soft small">${esc([wait > 0 ? `Opens ${day(s.opens)}.` : '', s.later, s.dateNote, ...(s.notes || []), s.source ? '' : s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' '))}</p>${s.source ? `<p class="soft small">Rules read on ${day(s.checked)} on the official site: ${[s.source].flat().map((u, i, l) => `<a href="${esc(u)}" target="_blank" rel="noopener">${l.length > 1 ? 'page ' + (i + 1) : 'see the page'}</a>`).join(', ')}.</p>` : ''}</details></article>`;
 }
 
@@ -186,7 +194,7 @@ function draw() {
   $('todo').hidden = !marks.length || (touched && !steps.length);
   $('todoT').innerHTML = !touched ? 'Add your details and we make a step-by-step plan for each bookmark. <a href="#profile">Add my details</a>' : steps.length ? `${steps.length} ${steps.length === 1 ? 'step' : 'steps'} left. A paper you tick here counts for every scholarship.` : '';
   $('todoL').innerHTML = some.map(t => stepHtml(t, t.id, 'todo')).join(''); $('todoAll').hidden = steps.length < 6; $('todoAll').textContent = allSteps ? 'Show fewer steps' : `Show all ${steps.length} steps`;
-  timeline(dated);
+  timeline(marks.flatMap(x => x.parts.filter(t => !t.done && t.days >= 0).map(t => ({ ...x, days: t.days, title: t.name ? `${t.name}, ${x.s.name}` : x.s.name }))).sort((a, b) => a.days - b.days));
 
   // Account
   $('join').hidden = !!user; $('member').hidden = !user; $('offline').hidden = online;
@@ -205,7 +213,7 @@ function timeline(show) {
   let months = '';
   for (let i = 1; i < 13; i++) { const f = new Date(now.getFullYear(), now.getMonth() + i, 1), x = Math.round((f - now) / 864e5) + 1; if (x < end) months += `<span style="left:${x / end * 100}%">${MON[f.getMonth()]}</span>`; }
   $('timeBox').hidden = show.length < 2;
-  $('time').innerHTML = months + show.map(x => { const b = Math.round(x.days / end * 30), k = used[b] = (used[b] ?? -1) + 1; return `<button type="button" class="${x.status}" data-to="p-${x.s.id}" style="left:${x.days / end * 100}%;bottom:${7 + k * 20}px" title="${esc(x.s.name)}" aria-label="${esc(x.s.name)}, ${x.days} ${left(x.days)}"></button>`; }).join('');
+  $('time').innerHTML = months + show.map(x => { const b = Math.round(x.days / end * 30), k = used[b] = (used[b] ?? -1) + 1; return `<button type="button" class="${x.status}" data-to="p-${x.s.id}" style="left:${x.days / end * 100}%;bottom:${7 + k * 20}px" title="${esc(x.title)}" aria-label="${esc(x.title)}, ${x.days} ${left(x.days)}"></button>`; }).join('');
   $('time').style.height = 26 + 20 * Math.max(1, ...Object.values(used).map(v => v + 1)) + 'px';
 }
 const NEXT = PROGRAMMES.map(s => current(s)).filter(s => s.deadline && !s.later && daysLeft(s.deadline) >= 0).sort((a, b) => a.deadline.localeCompare(b.deadline));
@@ -350,9 +358,10 @@ $('filtB').onclick = () => $('filtB').setAttribute('aria-expanded', $('filt').cl
 $('q').addEventListener('input', () => { if (page !== 'matches') go('matches'); find = ''; draw(); });
 document.addEventListener('toggle', e => { const id = e.target.dataset?.id; if (id) e.target.open ? opened.add(id) : opened.delete(id); }, true);
 document.addEventListener('click', e => {
-  const t = e.target.closest('a[href^="#"],[data-go],[data-tab],[data-save],[data-step],[data-to],[data-find],[data-place],[data-plan-of],[data-scores],[data-apply],[data-unapply],[data-undo],[data-applied],[data-btab]'); if (!t) return;
+  const t = e.target.closest('a[href^="#"],[data-go],[data-tab],[data-save],[data-step],[data-to],[data-find],[data-place],[data-plan-of],[data-scores],[data-apply],[data-part],[data-unapply],[data-undo],[data-applied],[data-btab]'); if (!t) return;
   const d = t.dataset;
   if (d.apply) iApplied(d.apply);
+  else if (d.part) partDone(d.part, d.key, !d.off);
   else if (d.unapply) { setApplied(d.unapply, false); toast('<span>Moved back to To apply.</span>'); $('bHead').focus({ preventScroll: true }); }
   else if (d.undo) { setApplied(d.undo, false); if (d.had === 'false') { saved = saved.filter(x => x !== d.undo); store(); push(); draw(); } toast(''); $(page).querySelector(`[data-apply="${d.undo}"]`)?.focus(); }
   else if (d.applied) { toast(''); if (page !== 'bookmarks') go('bookmarks'); bTab = 'applied'; draw(); scrollTo(0, 0); $('bHead').focus({ preventScroll: true }); }
@@ -462,11 +471,11 @@ const giveFile = async (data, filename, type) => { if (downloads) return downloa
 $('xlsx').onclick = async () => { const say = t => $('xlsxMsg').textContent = t, p = profile(), today = TODAY();
   if (!touched) { $('xlsxMsg').innerHTML = 'Add your details first, so the tracker shows what you meet and what is missing. <a href="#profile">Add my details</a>'; return; }
   const all = bookmarks(PROGRAMMES, saved, p).map(x => fit(x, p)), rows = [...all.filter(x => !applied(x.s.id)), ...all.filter(x => applied(x.s.id))].map(x => { const { s, checks, status, days } = x, o = plans[s.id], done = applied(s.id), of = k => checks.filter(c => k.includes(c.state)).map(c => c.text), next = !done && makePlan(x, p, o, today)?.steps.find(t => !t.done);
-    return { name: s.name, uni: s.uni, country: s.country, money: s.money, deadline: s.deadline, url: s.url, look: done ? 'done' : days < 0 && days !== null ? 'no' : status, stand: done ? 'Applied' : days < 0 && days !== null ? 'Closed' : s.later && status !== 'no' ? 'Opens later' : NAMES[status], met: of(['ok']), missing: of(['fix', 'no']), confirm: of(['ask']), next: next?.title, by: next?.by, applied: done && o.applied, result: done && (o.result || 'waiting') }; });
+    return { name: s.name, uni: s.uni, country: s.country, money: s.money, deadline: s.deadline, parts: x.parts, url: s.url, look: done ? 'done' : days < 0 && days !== null ? 'no' : status, stand: done ? 'Applied' : days < 0 && days !== null ? 'Closed' : s.later && status !== 'no' ? 'Opens later' : NAMES[status], met: of(['ok']), missing: of(['fix', 'no']), confirm: of(['ask']), next: next?.title, by: next?.by, applied: done && o.applied, result: done && (o.result || 'waiting') }; });
   try { await giveFile(tracker(rows, today), `scholarship-tracker-${today}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); say('Your tracker is downloaded. It is a copy from today, so download it again after you change things here.'); }
   catch { say('The file was not saved. Please try again.'); } };
 $('ics').onclick = async () => {
-  const data = calendar(bookmarks(PROGRAMMES, saved.filter(id => !plans[id]?.done.includes('send')), profile())), filename = 'scholarship-deadlines.ics', say = t => $('icsMsg').textContent = t;
+  const data = calendar(bookmarks(PROGRAMMES, saved.filter(id => !applied(id)), profile())), filename = 'scholarship-deadlines.ics', say = t => $('icsMsg').textContent = t;
   try {
     if (downloads) await downloads.save({ filename, data });
     else if (window.claude) return say('The file could not be saved here. Use the Google Calendar links below.');

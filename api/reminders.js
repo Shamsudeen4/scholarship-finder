@@ -18,11 +18,11 @@ async function run(now = new Date(), budget = 240000) {
     for (const u of users) {
       if (Date.now() > stop) { out.unfinished = true; return out; }
       last = u.id;
-      const items = due(u.saved.filter(id => !u.details?.plans?.[id]?.done.includes('send')), now); // Nothing for applications already sent
+      const items = due(u.saved, now, u.details?.plans);
       if (!items.length) continue;
       const key = JSON.stringify(items.map(x => ({ programme: x.s.id, deadline: x.s.deadline, stage: x.stage })));
-      const claimed = await query('insert into sent (user_id, programme, deadline, stage) select $1, programme, deadline, stage from jsonb_to_recordset($2::jsonb) as r(programme text, deadline text, stage int) on conflict do nothing returning programme', [u.id, key]);
-      const mine = items.filter(x => claimed.some(c => c.programme === x.s.id)); if (!mine.length) continue;
+      const claimed = await query('insert into sent (user_id, programme, deadline, stage) select $1, programme, deadline, stage from jsonb_to_recordset($2::jsonb) as r(programme text, deadline text, stage int) on conflict do nothing returning programme, deadline', [u.id, key]);
+      const mine = items.filter(x => claimed.some(c => c.programme === x.s.id && c.deadline === x.s.deadline)); if (!mine.length) continue;
       try { await send(reminder(u, mine)); out.sent++; }
       catch (e) { // Put it back so tomorrow's run tries again
         out.failed++; console.error('reminder not sent:', e.code || e.message);

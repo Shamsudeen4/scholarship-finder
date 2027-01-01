@@ -20,3 +20,7 @@ Goal: the list in `data.js` is correct and gains new scholarships every week. A 
 7. Set `CHECKED` to today's date. Leave `tests/data-sample.js` alone.
 8. Run `npm test`. Commit and push only if it passes and `data.js` is the only file changed (a new country also needs a flag in `flags/`, plus `FLAGS` in `app.js` and `CONTINENTS` in `data.js`). Then check that the live site serves the new `data.js`.
 9. Report in plain words: what was added, which dates changed (old and new, with links), what closed, and what could not be confirmed. If nothing changed, say so. If something failed, say what.
+
+## Several dated steps
+
+When a scholarship has more than one closing day, such as a university application and then a scholarship form, use `steps` (see the top of data.js). `deadline` must be the closing day of the first step. Write the time and time zone only when the official page gives them. Put `after: true` on a step that is only open to people who did the step before. When all steps have closed, replace them with the new round or use `later`.

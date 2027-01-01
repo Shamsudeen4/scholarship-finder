@@ -82,6 +82,7 @@ function englishLabel([state, , route], e, p) {
   return { degree: 'No IELTS needed: your degree counts', waec: 'No IELTS needed: they accept WAEC or NECO English', none: 'No IELTS asked by the scholarship' }[route] || (need ? `${need}, or a letter from your school: confirm` : 'English proof to confirm');
 }
 
+const longDay = iso => new Date(iso + 'T00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 // How many referees a scholarship wants, and how many the student has. 3 means three or more.
 const refsFor = s => s.rules.refs ?? (s.docs.includes('referees') ? 2 : 0), refsOf = p => p.refs ?? (p.docs.referees ? 2 : 0);
 
@@ -109,6 +110,7 @@ function match(s, p) {
   const need = refsFor(s), have = refsOf(p);
   if (need) have >= need ? add('ok', `${need === 1 ? 'One referee' : need === 2 ? 'Two referees' : need + ' referees'}: you have enough.`) : add('fix', `You need ${need} ${need === 1 ? 'referee' : 'referees'}, and you have ${have || 'none yet'}.`);
   for (const d of s.docs) if (d !== 'referees') p.docs[d] ? add('ok', `${DOCS[d]}: you have it.`) : add('fix', `${DOCS[d]}: still to get.`);
+  if (s.missed >= 0) add('ask', `“${s.steps[s.missed].name}” closed on ${longDay(s.steps[s.missed].closes)}. You can only go on if you finished it in time.`);
   for (const a of s.ask || []) add('ask', a);
   const status = ['no', 'fix', 'ask'].find(k => c.some(x => x.state === k)) || 'ready';
   // How English could be proved without any test score
@@ -135,8 +137,16 @@ function finder(list, q) {
 }
 
 // The round that applies today: the later one once the first has closed
-const current = (s, now) => s.next && daysLeft(s.deadline, now) < 0 ? { ...s, deadline: s.next } : s;
-const withDays = (s, p, now) => { s = current(s, now); return { s, later: !!s.later, days: s.deadline ? daysLeft(s.deadline, now) : null, ...match(s, p) }; };
+// With several dated steps, it is the first step that is not done and not past. `done` holds 's0', 's1' and so on, and 'send' for the last one.
+const stepKey = (s, i) => i === s.steps.length - 1 ? 'send' : 's' + i;
+const current = (s, now, done = []) => { if (!s.steps) return round(s, now);
+  const open = s.steps.findIndex((t, i) => !done.includes(stepKey(s, i)) && daysLeft(t.closes, now) >= 0), step = open < 0 ? s.steps.length - 1 : open, t = s.steps[step];
+  return { ...s, step, part: t, opens: t.opens, deadline: t.closes, missed: s.steps.findIndex((x, i) => i < step && !done.includes(stepKey(s, i))) }; };
+// Every dated step of a scholarship with its own countdown. One with a single deadline has one step without a name.
+const parts = (s, now, done = []) => s.steps ? s.steps.map((t, i) => ({ ...t, i, key: stepKey(s, i), days: daysLeft(t.closes, now), wait: t.opens ? Math.max(0, daysLeft(t.opens, now)) : 0, done: done.includes(stepKey(s, i)) || done.includes('send') }))
+  : s.deadline ? [{ i: 0, key: 'send', opens: s.opens, closes: s.deadline, days: daysLeft(s.deadline, now), wait: s.opens ? Math.max(0, daysLeft(s.opens, now)) : 0, done: done.includes('send') }] : [];
+const round = (s, now) => s.next && daysLeft(s.deadline, now) < 0 ? { ...s, deadline: s.next } : s;
+const withDays = (s, p, now) => { const done = p.done?.[s.id] || []; s = current(s, now, done); return { s, later: !!s.later, days: s.deadline ? daysLeft(s.deadline, now) : null, parts: parts(s, now, done), ...match(s, p) }; };
 
 // Bookmarks ignore the search filters. Nearest deadline first, then undated, then closed.
 function bookmarks(list, ids, p, now) {
@@ -146,26 +156,27 @@ function bookmarks(list, ids, p, now) {
 
 // Reminder days before each deadline. A reminder day that has passed is skipped.
 const REMIND = [[7, '1 week left'], [3, '3 days left'], [0, 'Last day']];
-const reminders = x => x.days === null ? [] : REMIND.filter(([n]) => x.days > n || (n === 0 && x.days === 0)).map(([n, label]) => {
-  const [y, m, d] = x.s.deadline.split('-').map(Number);
-  return { n, title: `${label}: ${x.s.name}, ${x.s.uni}`, day: new Date(Date.UTC(y, m - 1, d - n)).toISOString().slice(0, 10).replace(/-/g, '') };
-});
-const about = x => `Deadline: ${x.s.deadline}. Check the official page and apply: ${x.s.url}`;
+// Each dated step has its own reminders, and one on the day it opens.
+const before = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d - n)).toISOString().slice(0, 10).replace(/-/g, ''); };
+const reminders = x => (x.parts || parts(x.s)).filter(t => !t.done && t.days >= 0).flatMap(t => { const what = t.name ? `${t.name}, ${x.s.name}` : `${x.s.name}, ${x.s.uni}`, id = t.name ? `p${t.i}-` : '', info = `${t.name ? t.name + ' closes' : 'Deadline'}: ${t.closes}${t.time ? ', ' + t.time : ''}. Check the official page and apply: ${x.s.url}`;
+  return [...(t.name && t.wait > 0 ? [{ n: 'open', uid: id + 'open', title: `Opens today: ${what}`, day: before(t.opens, 0), info }] : []),
+    ...REMIND.filter(([n]) => t.days > n || (n === 0 && t.days === 0)).map(([n, label]) => ({ n, uid: id + n, title: `${label}: ${what}`, day: before(t.closes, n), info }))]; }).sort((a, b) => a.day.localeCompare(b.day));
 
 // A calendar file with an alarm at 9:00 on each reminder day, in the phone's own time zone
 function calendar(items, now = new Date()) {
   const esc = t => t.replace(/[\\;,]/g, '\\$&'), stamp = now.toISOString().replace(/[-:]|\.\d+/g, '');
   const fold = l => { let r = '', n = 0; for (const c of l) { const b = new TextEncoder().encode(c).length; if (n + b > 73) { r += '\r\n '; n = 1; } r += c; n += b; } return r; };
-  const events = items.flatMap(x => reminders(x).flatMap(r => ['BEGIN:VEVENT', `UID:${x.s.id}-${r.n}@scholarship-finder`, `DTSTAMP:${stamp}`, `DTSTART:${r.day}T090000`, 'DURATION:PT30M', `SUMMARY:${esc(r.title)}`, `DESCRIPTION:${esc(about(x))}`,
+  const events = items.flatMap(x => reminders(x).flatMap(r => ['BEGIN:VEVENT', `UID:${x.s.id}-${r.uid}@scholarship-finder`, `DTSTAMP:${stamp}`, `DTSTART:${r.day}T090000`, 'DURATION:PT30M', `SUMMARY:${esc(r.title)}`, `DESCRIPTION:${esc(r.info)}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(r.title)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT']));
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Scholarship finder//EN', ...events, 'END:VCALENDAR', ''].map(fold).join('\r\n');
 }
-const googleLink = x => { const r = reminders(x)[0]; return r && 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: r.title, dates: `${r.day}T090000/${r.day}T093000`, details: about(x) }); };
+const googleLink = x => { const r = reminders(x)[0]; return r && 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: r.title, dates: `${r.day}T090000/${r.day}T093000`, details: r.info }); };
 
 function search(list, p, now) {
   return list.filter(s => s.levels.includes(p.level) && (!s.fields || s.fields.includes(p.field)) && p.countries.includes(s.country))
     .map(s => withDays(s, p, now))
-    .filter(x => x.days === null || x.days >= 0).sort((a, b) => (a.days ?? 9999) - (b.days ?? 9999));
+    .filter(x => (x.days === null || x.days >= 0) && !(x.s.part?.after && x.s.missed >= 0)) // Too late to start
+    .sort((a, b) => (a.days ?? 9999) - (b.days ?? 9999));
 }
 
 // What if? The same search, run with and without a change. opened: was ruled out or missing something, now ready or likely.
@@ -194,4 +205,4 @@ function readGrade(text) {
   if (!m) return null;
   return { grade: +m[1], best: m[2] ? 100 : m[3] ? +m[3] : null };
 }
-if (typeof module !== 'undefined') module.exports = { whatIf, bestMoves, finder, checkEnglish, englishNeed, checkToefl, refsFor, refsOf, gradeProblem, germanGrade, percent, match, search, bookmarks, current, reminders, calendar, googleLink, readGrade, daysLeft };
+if (typeof module !== 'undefined') module.exports = { whatIf, bestMoves, finder, checkEnglish, englishNeed, checkToefl, refsFor, refsOf, gradeProblem, germanGrade, percent, match, search, bookmarks, current, parts, reminders, calendar, googleLink, readGrade, daysLeft };

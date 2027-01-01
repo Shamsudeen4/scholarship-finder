@@ -13,6 +13,8 @@ const STEP = {
   motivation: [14, 'Write your motivation letter', 'Change it for each scholarship: why this course, and why you.'],
   send: [4, 'Send your application', 'Do not wait for the last day. Sites can be slow then.'],
 };
+for (const k of ['s0', 's1', 's2']) STEP[k] = STEP.send;
+const shortDay = iso => new Date(iso + 'T00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const refTitle = n => `Ask ${['', 'one', 'two', 'three'][n] || n} ${n === 1 ? 'referee' : 'referees'}`;
 const shiftDay = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 const gap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
@@ -31,11 +33,15 @@ function makePlan(x, p, own, today) {
     if (route === 'letter') add('moi', state === 'ok');
     else if (route === 'test') add('test', state === 'ok', { title: `Get ${say}`, ielts: r.eng.ielts || 0, toefl: r.eng.toefl || 0, toefl6: r.eng.toefl6 || 0 }); }
   if (r.gre === 'outside-europe' && p.studied !== 'europe') add('gre', !!p.gre);
-  add('send', done.includes('send'), { own: true });
+  // Every dated step is its own line, with its own date
+  const dated = x.parts?.[0]?.name ? x.parts : null;
+  if (dated) for (const t of dated) add(t.key, done.includes(t.key) || done.includes('send'), { own: true, title: t.name, hint: `${t.opens && t.opens > today ? `Opens ${shortDay(t.opens)}. ` : ''}Closes ${shortDay(t.closes)}${t.time ? ', ' + t.time : ''}.`, closes: t.closes, opens: t.opens });
+  else add('send', done.includes('send'), { own: true });
   // With less time than usual, every step moves closer together
   const from = own?.from && own.from < today ? own.from : today, total = s.deadline ? Math.max(0, gap(from, s.deadline)) : 0, tight = Math.min(1, total / 50);
-  for (const t of steps) if (s.deadline) { t.by = shiftDay(s.deadline, -Math.min(total, Math.ceil(STEP[t.key][0] * tight)));
-    if (t.key === 'send' && s.opens && t.by < s.opens) t.by = s.opens;
+  for (const t of steps) if (s.deadline) { const left = t.closes ? Math.max(0, gap(from, t.closes)) : total;
+    t.by = shiftDay(t.closes || s.deadline, -Math.min(left, Math.ceil(STEP[t.key][0] * (t.closes ? Math.min(1, left / 50) : tight))));
+    const opens = t.closes ? t.opens : t.key === 'send' && s.opens; if (opens && t.by < opens) t.by = opens;
     if (t.by < today && !t.done) { t.late = true; t.by = today; } }
   steps.sort((a, b) => STEP[b.key][0] - STEP[a.key][0]);
   const sent = done.includes('send');

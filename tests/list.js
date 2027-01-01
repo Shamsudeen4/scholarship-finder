@@ -14,6 +14,8 @@ for (const s of L) {
   a.match(s.id, /^[a-z0-9-]+$/, at); for (const k of ['name', 'uni', 'country', 'region', 'money']) a.ok(typeof s[k] === 'string' && s[k].trim(), `${at}: ${k}`);
   a.ok(/^https?:\/\/[^\s]+\.[^\s]+$/.test(s.url), `${at}: url`);
   a.ok(s.later || 'deadline' in s, `${at}: needs a deadline or later`);
+  if (s.steps) { a.ok(s.steps.length > 1 && s.steps.length < 5 && !s.next, `${at}: steps`); a.equal(s.deadline, s.steps[0].closes, `${at}: deadline must be the first step’s closing day`);
+    s.steps.forEach((x, i) => { a.ok(x.name && real(x.closes) && (!x.opens || (real(x.opens) && x.opens <= x.closes)) && (!i || x.closes >= s.steps[i - 1].closes), `${at}: step ${i + 1}`); }); }
   for (const k of ['deadline', 'next', 'opens']) if (s[k]) a.ok(real(s[k]), `${at}: ${k} is not a real date`);
   if (s.next) a.ok(s.deadline && s.next > s.deadline, `${at}: next must be after deadline`); if (s.opens && s.deadline) a.ok(s.opens <= s.deadline, `${at}: opens after it closes`);
   a.ok(s.levels.length && s.levels.every(l => ['bachelor', 'master', 'phd'].includes(l)), `${at}: levels`); for (const f of s.fields || []) a.ok(f in FIELDS, `${at}: field ${f}`);

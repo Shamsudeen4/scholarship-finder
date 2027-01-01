@@ -24,6 +24,18 @@ function sheet(rows, today) {
 <dataValidations count="1"><dataValidation type="list" allowBlank="1" sqref="N${FIRST}:N${last + 200}"><formula1>"${Object.values(RESULTS).join(',')}"</formula1></dataValidation></dataValidations>
 <hyperlinks>${rows.map((_, i) => `<hyperlink ref="O${i + FIRST}" r:id="rId${i + 1}"/>`).join('')}</hyperlinks><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/></worksheet>`;
 }
+// A second sheet with every date in order, because one scholarship can have several steps
+const DATES = [['Scholarship', 38], ['Step', 34], ['Opens', 13], ['Closes', 13], ['Time', 20], ['Days left', 11], ['Done', 10], ['School', 32]];
+function dates(rows, today) {
+  const at = (c, r) => String.fromCharCode(65 + c) + r;
+  const text = (c, r, t, s) => t ? `<c r="${at(c, r)}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xml(t)}</t></is></c>` : `<c r="${at(c, r)}" s="${s}"/>`, date = (c, r, iso) => iso ? `<c r="${at(c, r)}" s="5"><v>${serial(iso)}</v></c>` : `<c r="${at(c, r)}" s="5"/>`;
+  const l = rows.flatMap(x => (x.parts || []).map(p => ({ x, p }))).sort((a, b) => a.p.closes.localeCompare(b.p.closes)), last = Math.max(2, l.length + 1);
+  const body = l.map(({ x, p }, i) => { const r = i + 2, d = serial(p.closes) - serial(today);
+    return `<row r="${r}">${text(0, r, x.name, 4)}${text(1, r, p.name || 'Application', 3)}${date(2, r, p.opens)}${date(3, r, p.closes)}${text(4, r, p.time, 3)}${p.done ? text(5, r, '', 6) : `<c r="F${r}" s="6"${d < 0 ? ' t="str"' : ''}><f>IF(D${r}&lt;TODAY(),"Closed",D${r}-TODAY())</f><v>${d < 0 ? 'Closed' : d}</v></c>`}${text(6, r, p.done ? 'Yes' : 'No', 3)}${text(7, r, x.uni, 3)}</row>`; }).join('');
+  return `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:H${last}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/>
+<cols>${DATES.map(([, w], i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData><row r="1" ht="22" customHeight="1">${DATES.map(([t], i) => text(i, 1, t, 2)).join('')}</row>${body}</sheetData>
+<conditionalFormatting sqref="F2:F${last}"><cfRule type="expression" dxfId="0" priority="1"><formula>AND(ISNUMBER(F2),F2&lt;7)</formula></cfRule><cfRule type="expression" dxfId="1" priority="2"><formula>F2="Closed"</formula></cfRule></conditionalFormatting><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/></worksheet>`;
+}
 function styles() {
   const font = (c, more = '', size = 11) => `<font>${more}<sz val="${size}"/><color rgb="FF${c}"/><name val="Calibri"/></font>`, fill = c => `<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/></patternFill></fill>`, look = Object.values(LOOKS);
   const xf = (f, b, bd, num, align) => `<xf numFmtId="${num}" fontId="${f}" fillId="${b}" borderId="${bd}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" ${align}/></xf>`, wrap = 'wrapText="1"', left = 'horizontal="left"';
@@ -50,11 +62,12 @@ function tracker(rows, today) {
   const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006', T = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
   const rels = l => `${H}<Relationships xmlns="${P}/relationships">${l.map(([t, to, out], i) => `<Relationship Id="rId${i + 1}" Type="${R}/${t}" Target="${xml(to)}"${out ? ' TargetMode="External"' : ''}/>`).join('')}</Relationships>`;
   return zip([
-    ['[Content_Types].xml', `${H}<Types xmlns="${P}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${T}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${T}.styles+xml"/></Types>`],
+    ['[Content_Types].xml', `${H}<Types xmlns="${P}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${T}.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="${T}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${T}.styles+xml"/></Types>`],
     ['_rels/.rels', rels([['officeDocument', 'xl/workbook.xml']])],
-    ['xl/workbook.xml', `${H}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><sheets><sheet name="Tracker" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Tracker!$A$4:$P$${rows.length + 4}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">Tracker!$4:$4</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
-    ['xl/_rels/workbook.xml.rels', rels([['worksheet', 'worksheets/sheet1.xml'], ['styles', 'styles.xml']])],
+    ['xl/workbook.xml', `${H}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><sheets><sheet name="Tracker" sheetId="1" r:id="rId1"/><sheet name="All dates" sheetId="2" r:id="rId3"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Tracker!$A$4:$P$${rows.length + 4}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">Tracker!$4:$4</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
+    ['xl/_rels/workbook.xml.rels', rels([['worksheet', 'worksheets/sheet1.xml'], ['styles', 'styles.xml'], ['worksheet', 'worksheets/sheet2.xml']])],
     ['xl/worksheets/sheet1.xml', H + sheet(rows, today)],
+    ['xl/worksheets/sheet2.xml', H + dates(rows, today)],
     ['xl/worksheets/_rels/sheet1.xml.rels', rels(rows.map(x => ['hyperlink', x.url, true]))],
     ['xl/styles.xml', H + styles()]]);
 }

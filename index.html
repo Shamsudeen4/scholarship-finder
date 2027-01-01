@@ -141,7 +141,13 @@
 <p class="soft small">We store your email, a scrambled form of your password that we cannot read, your bookmarks, plans and what you enter in My details, such as your grade, nationality and course list. Your transcript file is never uploaded. You can delete everything at any time.</p></div>
 <aside class="dark"><div><h2>What your account does</h2><ul><li>Emails you 1 week before, 3 days before and on the last day</li><li>Keeps your bookmarks, details and plans on every phone and laptop</li><li>Opens anywhere with your email and password</li></ul></div></aside></div></section>
 </main>
+<dialog id="letter" aria-labelledby="lH"><div class="lhead"><div><h2 id="lH">Plan my motivation letter</h2><p class="soft" id="lFor"></p></div><button type="button" class="x" id="lX" aria-label="Close">×</button></div>
+<p class="soft">This makes an outline from your details and this scholarship’s rules. You write the letter in your own words. We only use what you tell us, and mark what is missing as <b>[add your example]</b>.</p>
+<div class="lform"><label class="f">Why this course or school? (optional)<textarea id="lWhy" rows="2" maxlength="600"></textarea></label><label class="f">One thing you did that you are proud of (optional)<textarea id="lDid" rows="2" maxlength="600"></textarea></label><label class="f">What do you want to do after? (optional)<textarea id="lGoal" rows="2" maxlength="600"></textarea></label></div>
+<div id="lOut"></div><p class="soft small" id="lGaps"></p>
+<div class="row"><button type="button" class="btn" id="lCopy">Copy the outline</button><button type="button" class="btn line" id="lSave">Download</button></div><p class="note" id="lMsg" role="status"></p>
+<div class="lai" id="lAi" hidden><h3>Want a fuller outline?</h3><p>An AI service, Claude by Anthropic, can improve it. We would send: your level, course area, where you studied, grade, years of work, up to five course names and what you typed above. We do not send your name, email, age, nationality or transcript.</p><label class="check"><input type="checkbox" id="lYes"><span>Yes, send these details to the AI service</span></label><button type="button" class="btn line" id="lGo" disabled>Improve with AI</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 <footer><p id="about"></p></footer></div></div>
-<script src="data.js"></script><script src="transcript.js"></script><script src="scan.js"></script><script src="match.js"></script><script src="plan.js"></script><script src="tracker.js"></script><script src="app.js"></script>
+<script src="data.js"></script><script src="transcript.js"></script><script src="scan.js"></script><script src="match.js"></script><script src="plan.js"></script><script src="tracker.js"></script><script src="letter.js"></script><script src="app.js"></script>
 </body></html>

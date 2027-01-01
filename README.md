@@ -52,6 +52,12 @@ Without the settings below the site still works, and the email box stays hidden.
 
 Gmail is fine for a first test, but it limits how many emails you can send in a day. Use an email service with your own domain before many students join.
 
+## Letter planner
+
+`letter.js` makes a motivation letter outline on the student's device, from their details and the scholarship's rules. It marks every unknown as `[add your example]` and uses no AI.
+
+With `ANTHROPIC_API_KEY` set on the server, signed-in students also see **Improve with AI**. They must tick a box that lists what is sent. `api/letter.js` allows 5 uses a day for each student and 100 for the whole site. `LETTER_MODEL` picks another model. Sentences with a number the student never gave are removed.
+
 ### Run it locally
 
 Copy `.env.example` to `.env`, fill it in, then run `npm install` and `npm run dev`.

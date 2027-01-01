@@ -2,7 +2,7 @@
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), TYPES = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml', '.mjs':'text/javascript', '.gz':'application/gzip', '.txt':'text/plain', '.xml':'application/xml', '.png':'image/png' };
 const HEADERS = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'))).headers[0].headers;
-const FILES = ['index.html', 'theme.js', 'favicon.svg', 'icon-180.png', 'og.png', 'robots.txt', 'sitemap.xml', 'style.css', 'data.js', 'transcript.js', 'scan.js', 'match.js', 'plan.js', 'tracker.js', 'app.js', ...['vendor', 'vendor/ocr'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.includes('.')).map(f => d + '/' + f)), ...fs.readdirSync(path.join(ROOT, 'flags')).map(f => 'flags/' + f)];
+const FILES = ['index.html', 'theme.js', 'favicon.svg', 'icon-180.png', 'og.png', 'robots.txt', 'sitemap.xml', 'style.css', 'data.js', 'transcript.js', 'scan.js', 'match.js', 'plan.js', 'tracker.js', 'letter.js', 'app.js', ...['vendor', 'vendor/ocr'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.includes('.')).map(f => d + '/' + f)), ...fs.readdirSync(path.join(ROOT, 'flags')).map(f => 'flags/' + f)];
 const serve = port => new Promise(ok => { const s = http.createServer(async (req, res) => {
   for (const h of HEADERS) res.setHeader(h.key, h.value); // The same security rules as on Vercel
   const u = new URL(req.url, 'http://x'), api = /^\/api\/(\w+)$/.exec(u.pathname);

@@ -127,7 +127,7 @@ function card(x, plan) {
   const many = s.steps && x.parts, mid = many && s.step < many.length - 1;
   return `<article id="p-${s.id}">${flagOf(s)}<div><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${esc(x.english)}</p>${why ? `<p class="why ${why.state}">${esc(why.text)}</p>` : ''}${strip(checks)}${many ? datesHtml(x) : ''}</div>
 <div class="when">${days === null ? `<b class="${s.later ? '' : 'live'}">${s.later ? 'Opens later' : 'Open now'}</b>` : `${days > 0 ? `<p class="num ${urge(days)}">${days}</p>` : ''}<span class="${urge(days)}">${left(days)}</span><span>${day(s.deadline)}</span>${many ? `<small>${esc(s.part.name)}</small>` : ''}`}</div>
-<div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button>${s.later || wait > 0 ? '' : mid ? `<button type="button" data-part="${s.id}" data-key="s${s.step}" aria-label="Step ${s.step + 1} done: ${esc(s.part.name)}, ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>Step ${s.step + 1} done</button>` : `<button type="button" data-apply="${s.id}" aria-label="I applied: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>I applied</button>`}<a class="${canApply ? 'btn' : ''}" href="${esc(s.url)}" target="_blank" rel="noopener">${canApply ? 'Apply on official site' : 'Official page'}</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink(x))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}</div>
+<div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button>${s.later || wait > 0 ? '' : mid ? `<button type="button" data-part="${s.id}" data-key="s${s.step}" aria-label="Step ${s.step + 1} done: ${esc(s.part.name)}, ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>Step ${s.step + 1} done</button>` : `<button type="button" data-apply="${s.id}" aria-label="I applied: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>I applied</button>`}<a class="${canApply ? 'btn' : ''}" href="${esc(s.url)}" target="_blank" rel="noopener">${canApply ? 'Apply on official site' : 'Official page'}</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink(x))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}${page === 'bookmarks' || find ? `<button type="button" data-letter="${s.id}" aria-label="Plan my letter: ${esc(s.name)}">Plan my letter</button>` : ''}</div>
 ${page === 'bookmarks' ? planHtml(x, plan) : ''}<details data-id="${s.id}" ${opened.has(s.id) ? 'open' : ''}><summary>Rules: ${sum}</summary><ul>${[...open, ...ok].map(item).join('')}</ul><p class="soft small">${esc([wait > 0 ? `Opens ${day(s.opens)}.` : '', s.later, s.dateNote, ...(s.notes || []), s.source ? '' : s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' '))}</p>${s.source ? `<p class="soft small">Rules read on ${day(s.checked)} on the official site: ${[s.source].flat().map((u, i, l) => `<a href="${esc(u)}" target="_blank" rel="noopener">${l.length > 1 ? 'page ' + (i + 1) : 'see the page'}</a>`).join(', ')}.</p>` : ''}</details></article>`;
 }
 
@@ -358,9 +358,10 @@ $('filtB').onclick = () => $('filtB').setAttribute('aria-expanded', $('filt').cl
 $('q').addEventListener('input', () => { if (page !== 'matches') go('matches'); find = ''; draw(); });
 document.addEventListener('toggle', e => { const id = e.target.dataset?.id; if (id) e.target.open ? opened.add(id) : opened.delete(id); }, true);
 document.addEventListener('click', e => {
-  const t = e.target.closest('a[href^="#"],[data-go],[data-tab],[data-save],[data-step],[data-to],[data-find],[data-place],[data-plan-of],[data-scores],[data-apply],[data-part],[data-unapply],[data-undo],[data-applied],[data-btab]'); if (!t) return;
+  const t = e.target.closest('a[href^="#"],[data-go],[data-tab],[data-save],[data-step],[data-to],[data-find],[data-place],[data-plan-of],[data-scores],[data-letter],[data-apply],[data-part],[data-unapply],[data-undo],[data-applied],[data-btab]'); if (!t) return;
   const d = t.dataset;
-  if (d.apply) iApplied(d.apply);
+  if (d.letter) openLetter(d.letter);
+  else if (d.apply) iApplied(d.apply);
   else if (d.part) partDone(d.part, d.key, !d.off);
   else if (d.unapply) { setApplied(d.unapply, false); toast('<span>Moved back to To apply.</span>'); $('bHead').focus({ preventScroll: true }); }
   else if (d.undo) { setApplied(d.undo, false); if (d.had === 'false') { saved = saved.filter(x => x !== d.undo); store(); push(); draw(); } toast(''); $(page).querySelector(`[data-apply="${d.undo}"]`)?.focus(); }
@@ -483,6 +484,26 @@ $('ics').onclick = async () => {
     say('Open the file and add the events to your calendar. Do this again when you add bookmarks.');
   } catch { say('The file was not saved. Try again, or use the Google Calendar links below.'); }
 };
+
+// Motivation letter. The outline is made here on the device. The AI part only shows when the server has it switched on.
+let letterOf = null, letterNow = [], aiOn = null, fuller = false;
+const notes = () => ({ why: $('lWhy').value.trim(), did: $('lDid').value.trim(), goal: $('lGoal').value.trim() });
+const about = () => { const p = profile(), best = [...courses].filter(c => c.title && c.subject !== 'other').sort((a, b) => (b.units || 0) - (a.units || 0)).slice(0, 5).map(c => c.title); return { level: p.level, field: FIELDS[p.field], place: $('studied').value, grade: Number.isFinite(p.grade) ? `${p.grade} out of ${p.best}` : '', years: p.years, courses: best, notes: notes() }; };
+function showLetter(l) { letterNow = l; const t = asText(letterOf, l), n = t.split(GAP).length - 1, mark = x => esc(x).replaceAll(esc(GAP), `<mark>${esc(GAP)}</mark>`);
+  $('lOut').innerHTML = l.map(x => `<section><h3>${esc(x.title)}</h3><ul>${x.points.map(p => `<li>${mark(p)}</li>`).join('')}</ul></section>`).join('');
+  $('lGaps').textContent = (n ? `${n} ${n === 1 ? 'place needs' : 'places need'} your own example. ` : '') + 'Check the official page for the length and questions they want. This outline is not saved, so copy or download it.'; }
+const drawLetter = () => { fuller = false; showLetter(outline(letterOf, about())); };
+async function openLetter(id) { letterOf = PROGRAMMES.find(s => s.id === id); $('lFor').textContent = `${letterOf.name}, ${letterOf.uni}` + (touched ? '' : '. These are an example student’s details, so add yours first.'); $('lMsg').textContent = ''; $('lYes').checked = false; $('lGo').disabled = true; drawLetter(); $('lAi').hidden = !(aiOn && user); $('letter').showModal(); $('letter').scrollTop = 0;
+  if (online && user && aiOn === null) try { aiOn = (await api('GET', 'letter')).on; $('lAi').hidden = !(aiOn && user); } catch {} }
+for (const id of ['lWhy', 'lDid', 'lGoal']) $(id).addEventListener('input', () => { if (fuller) $('lMsg').textContent = 'This is the simple outline again, with your new words.'; drawLetter(); });
+$('lX').onclick = () => $('letter').close(); $('letter').addEventListener('click', e => { if (e.target === $('letter')) $('letter').close(); });
+$('letter').addEventListener('close', () => $(page).querySelector(`[data-letter="${letterOf.id}"]`)?.focus({ preventScroll: true }));
+$('lCopy').onclick = async () => { try { await navigator.clipboard.writeText(asText(letterOf, letterNow)); $('lMsg').textContent = 'Copied. Paste it into your document and fill in the gaps.'; } catch { $('lMsg').textContent = 'Copying did not work here. Use Download instead.'; } };
+$('lSave').onclick = async () => { try { await giveFile(asText(letterOf, letterNow), `letter-outline-${letterOf.id}.txt`, 'text/plain'); $('lMsg').textContent = 'Downloaded.'; } catch { $('lMsg').textContent = 'The file was not saved. Use Copy instead.'; } };
+$('lYes').onchange = () => $('lGo').disabled = !$('lYes').checked;
+$('lGo').onclick = async () => { const s = letterOf; $('lGo').disabled = true; $('lMsg').textContent = 'Writing. This can take up to a minute…';
+  try { const d = await api('POST', 'letter', { id: s.id, agree: $('lYes').checked, details: about() }); if (letterOf === s) { showLetter(d.sections); fuller = true; $('lMsg').textContent = 'Here is the fuller outline. Check that every line is true before you use it.'; } } catch (e) { $('lMsg').textContent = e.message; }
+  $('lGo').disabled = !$('lYes').checked; };
 
 // Transcript: scan.js gets the text, transcript.js finds the courses, and the student checks the list
 $('file').addEventListener('change', async e => {

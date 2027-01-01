@@ -3,6 +3,9 @@
   "functions": {
     "api/reminders.js": {
       "maxDuration": 300
+    },
+    "api/letter.js": {
+      "maxDuration": 60
     }
   },
   "schedules": {

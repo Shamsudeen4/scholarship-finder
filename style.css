@@ -139,3 +139,14 @@ dialog.wide{width:min(1060px,calc(100vw - 24px))}.cpick{display:grid;grid-templa
 
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 @media(max-width:999px){.bell.on::after{top:8px;right:8px}}
+
+/* Before the student gives details, and the demo */
+.try{all:unset;cursor:pointer;font-weight:600;font-size:15px;min-height:44px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:3px;color:var(--blue-t)}.try[hidden]{display:none}.try:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}.hero .try{color:#fff;padding:0 4px}.hero .try:focus-visible{outline-color:#fff}.hero .row{gap:6px 18px;margin-top:4px}.hero .row .btn{margin:0}#sample:empty,#doubt[hidden],#demoBar[hidden]{display:none}
+.tell{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px}.tell[hidden]{display:none}.tell p{flex:1 1 240px}#keepP{color:#cbd5e1;font-size:15px}#keepP a{color:#fff;font-weight:600}#wiAsk{margin-top:18px}#wiAsk[hidden]{display:none}
+details ul.plain li{display:block;position:relative;padding-left:18px}details ul.plain li::before{content:"";position:absolute;left:2px;top:10px;width:6px;height:6px;border-radius:50%;background:var(--field)}.axis button.plain{--c:var(--btn)}.cards.plain button{grid-template-rows:auto auto 1fr auto}
+.chip.guest .face{display:none}.chip.guest{width:auto;flex:none;min-height:44px;padding:0 18px;border:1.5px solid var(--field);border-radius:13px;color:inherit}
+.ask2{display:grid;gap:10px;margin-bottom:18px;border:2px solid var(--btn)}
+.demo{position:sticky;top:0;z-index:7;height:52px;box-sizing:border-box;background:#1e3a8a;color:#fff;display:flex;align-items:center;justify-content:center;gap:16px;padding:0 16px}.demo p{font-weight:600}.demo button{all:unset;cursor:pointer;min-height:44px;padding:0 14px;font-weight:700;text-decoration:underline;text-underline-offset:3px;border-radius:8px}.demo button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.on-demo header{top:52px}.on-demo article,.on-demo #accMsg{scroll-margin-top:142px}
+@media(min-width:760px){.on-demo .dark{top:128px}}@media(min-width:1000px){.on-demo .side{top:52px;height:calc(100vh - 52px)}}
+@media(max-width:999px){.chip.guest>span:last-child{display:block}.chip.guest{padding:0 12px;font-size:15px}}@media(max-width:369px){header:has(.chip.guest) .logo{font-size:0}}

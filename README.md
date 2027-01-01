@@ -5,6 +5,7 @@ Static site, no build step. Serve the folder (`python3 -m http.server`) and open
 - `plan.js`: turns each bookmark into steps with suggested dates. Signed-in students keep their details and plans in their account.
 - `tracker.js`: builds the Excel tracker from the bookmarks, without a library.
 - Light and dark mode: colours are variables at the top and bottom of `style.css`. The site follows the device until the student picks one.
+- `example.js`: the example student for the demo. These details are never saved.
 - `app.js`, `index.html`, `style.css`: the page.
 - `scan.js`: gets the text out of a transcript (PDF, scan or photo). It straightens the picture and removes table lines first.
 - `transcript.js`: finds the courses and units in that text, and estimates ECTS per subject.

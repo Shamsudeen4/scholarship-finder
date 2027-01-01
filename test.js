@@ -107,3 +107,10 @@ console.log('all passed',L.length,'entries;',m.search(L,p,now).map(x=>x.s.id+':'
   const n = m.match(of('aims-cameroon'), q); a.ok(n.noIelts); a.equal(n.english, 'No English test needed'); a.match(m.englishFor(of('helsinki'), q)[1], /26 January 2027/); a.match(m.englishFor(of('ams'), q)[1], /Ask the school if you can send IELTS later/); a.match(m.englishFor(of('em-globe'), q)[1], /4 January 2027/);
   const r = m.reminders(m.bookmarks([of('cam-mcf')], ['cam-mcf'], q, new Date(2027, 0, 1))[0]).map(x => x.info); a.match(r.find(x => /Application closes/.test(x)), /Apply now, IELTS later/); a.ok(!/IELTS later/.test(r.find(x => /IELTS score sent closes/.test(x)) || ''));
   const mail = require('./lib/mail.js').reminder({ email: 'a@example.com', unsub: 'x' }, [{ s: of('cam-mcf'), part: 'Application', days: 3 }, { s: of('dtu'), days: 7 }]); a.equal(mail.text.match(/IELTS later/g).length, 1); }
+
+// The example student: only an exact copy counts, and the neutral rules never speak about the visitor
+{ const { EXAMPLE, isExample } = require('./example.js'), ex = { v: { ...EXAMPLE }, touched: false, courses: [] };
+  a.ok(isExample(ex)); a.ok(isExample({ ...ex, touched: true, picked: ['Germany'] })); for (const d of [null, {}, { v: {} }, { v: { ...EXAMPLE, grade: '3.3' } }, { v: { ...EXAMPLE, 'd-cv': true } }, { ...ex, courses: [{ title: 'Maths' }] }]) a.ok(!isExample(d));
+  const { cleanDetails } = require('./lib/http.js'); a.ok(isExample(cleanDetails(ex))); a.equal(cleanDetails({ ...ex, sure: true }).sure, true); a.ok(!('sure' in cleanDetails({ ...ex, sure: 'x' })));
+  for (const s of L) { const r = m.rulesOf(s); a.ok(r.length && r.every(x => x && !/undefined|NaN|\[object|null/.test(x)), s.id); a.ok(!/you have (it|enough|about|a )|Your grade is|Your English score|Your degree/i.test(r.filter(x => !(s.ask || []).includes(x)).join(' ')), s.id); a.ok(m.englishShort(s)); }
+  a.equal(m.match(L.find(s => s.rules.work && !s.rules.nat), { ...p, years: null }).checks.find(c => /hours of work/.test(c.text)).state, 'ask'); }

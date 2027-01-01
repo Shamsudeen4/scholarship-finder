@@ -118,7 +118,7 @@ function match(s, p) {
   for (const x of r.credits || []) add(...checkCredits(x, p));
   if (r.courses) add(...checkCourses(r, p));
   if (r.workFree?.includes(p.nat)) add('ask', 'They set no minimum hours of work for your country, but you must show proof of the work you have done.');
-  else if (r.work) { const h = (p.years || 0) * 1800; h >= r.work ? add('ok', `You have enough work experience (${r.work.toLocaleString('en')} hours).`) : add('no', `Needs ${r.work.toLocaleString('en')} hours of work experience, about ${(r.work / 1800).toFixed(1)} years full time.`); }
+  else if (r.work) { const h = (p.years || 0) * 1800; p.years === null ? add('ask', `Needs ${r.work.toLocaleString('en')} hours of work experience, about ${(r.work / 1800).toFixed(1)} years full time. Add your years of work to check.`) : h >= r.work ? add('ok', `You have enough work experience (${r.work.toLocaleString('en')} hours).`) : add('no', `Needs ${r.work.toLocaleString('en')} hours of work experience, about ${(r.work / 1800).toFixed(1)} years full time.`); }
   const english = englishFor(s, p);
   // Without a rule, say so once: often `ask` already mentions it
   if (r.eng || s.englishTiming || !(s.ask || []).some(t => /english|ielts|toefl|language/i.test(t))) add(...english.slice(0, 2));
@@ -133,6 +133,32 @@ function match(s, p) {
   // How English could be proved without any test score
   const route = s.englishTiming === 'none' ? 'none' : r.eng ? checkEnglish(r.eng, { ...p, ielts: 0, toefl: 0, toefl6: 0 })[2] : 'unknown';
   return { status, checks: c, route, english: english[0] === 'later' ? 'English score needed before you enrol, not to apply' : englishLabel(english, r.eng, p), scoreLater: english[0] === 'later', noIelts: ['letter', 'degree', 'waec', 'exempt', 'none'].includes(route) };
+}
+
+// The rules in plain words, for a visitor who gave no details yet. Nothing here says if anyone fits.
+const LEVEL = { bachelor: 'a bachelor’s', master: 'a master’s', phd: 'a PhD' };
+const perLevel = (x, unit = '') => { const e = typeof x === 'object' ? Object.entries(x) : [[0, x]]; return new Set(e.map(([, v]) => v)).size === 1 ? e[0][1] + unit : and(e.map(([k, v]) => `${v}${unit} for ${LEVEL[k]}`)); };
+function englishRule(s) {
+  const e = s.rules.eng || {}, t = s.englishTiming, need = englishNeed(e), more = [e.moi === true && 'If your school taught in English, a letter from it can replace the test.', e.moi === false && 'A letter from your school is not accepted.', e.waec && 'WAEC or NECO English can count for some countries.', e.native && 'A degree from an English-speaking country can replace the test.', e.exempt && 'Some countries do not need a test.'].filter(Boolean).join(' ');
+  if (t === 'none') return 'No English test is needed.'; if (e.none) return 'The scholarship asks for no IELTS. Your university must still confirm your English.';
+  if (t === 'enrol') return laterText(s); if (!need) return more || 'Check which English proof is accepted.';
+  return `You need ${e.level ? `English level ${e.level} (about ${need})` : need}.${e.min ? ' ' + e.min : ''}${more ? ' ' + more : ''}${t === 'apply' ? ' ' + dueText(s) : ''}`;
+}
+const englishShort = s => { const e = s.rules.eng || {}, need = englishNeed(e); return s.englishTiming === 'none' ? 'No English test needed' : e.none ? 'No IELTS asked by the scholarship' : s.englishTiming === 'enrol' ? LATER : need ? need + (e.moi === true ? ', or a letter from your school' : '') : 'English proof to confirm'; };
+function rulesOf(s) {
+  const r = s.rules, l = [], need = refsFor(s), papers = s.docs.filter(d => d !== 'referees').map(d => DOCS[d]);
+  if (r.nat) l.push(r.nat.length < 8 ? `Open to applicants from ${and(r.nat)}.` : `Open to applicants from ${r.nat.length} countries. Add your details to see if yours is one.`);
+  if (r.age) l.push(`The age limit is ${perLevel(r.age)}.`);
+  if (r.german) l.push(`Needs a German grade of ${r.german} or better.${r.soft ? ' ' + r.soft : ''}`);
+  if (r.pct) l.push(`Needs a grade of at least ${r.pctText || perLevel(r.pct, '%')}${r.pctHealth && !r.pctText ? `, or ${r.pctHealth}% for health courses` : ''}.${r.pctSoft ? ' ' + r.pctSoft : ''}`);
+  for (const x of r.credits || []) l.push(`Needs ${x.min} ECTS in ${AREA[x.of]}.`);
+  if (r.courses) l.push(`${r.advised ? 'They recommend' : 'They want'} courses in ${and(r.courses.map(k => TOPIC[k]))}.`);
+  if (r.work) l.push(`Needs ${r.work.toLocaleString('en')} hours of work experience, about ${(r.work / 1800).toFixed(1)} years full time.`);
+  l.push(englishRule(s));
+  if (r.gre === 'outside-europe') l.push('The GRE is needed for degrees from outside Europe.');
+  if (need) l.push(`You need ${need} ${need === 1 ? 'referee' : 'referees'}.`);
+  if (papers.length) l.push(`Papers: ${papers.join(', ')}.`);
+  return [...l, ...(s.ask || [])];
 }
 
 // Search that forgives small spelling mistakes. Close spellings are used only when nothing matches exactly.
@@ -231,4 +257,4 @@ function readGrade(text) {
   if (!m) return null;
   return { grade: +m[1], best: m[2] ? 100 : m[3] ? +m[3] : null };
 }
-if (typeof module !== 'undefined') module.exports = { LATER, laterText, englishFor, fundLevel, sortBy, whatIf, bestMoves, finder, checkEnglish, englishNeed, checkToefl, refsFor, refsOf, gradeProblem, germanGrade, percent, match, search, bookmarks, current, parts, reminders, calendar, googleLink, readGrade, daysLeft };
+if (typeof module !== 'undefined') module.exports = { rulesOf, englishShort, LATER, laterText, englishFor, fundLevel, sortBy, whatIf, bestMoves, finder, checkEnglish, englishNeed, checkToefl, refsFor, refsOf, gradeProblem, germanGrade, percent, match, search, bookmarks, current, parts, reminders, calendar, googleLink, readGrade, daysLeft };

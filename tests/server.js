@@ -47,6 +47,12 @@ const at = (y, m, d) => new Date(Date.UTC(y, m - 1, d, 7));
   assert.deepEqual((await call('GET', 'account', null, ada)).d.user.details, kept.details);
   await Promise.all([call('PUT', 'account', { saved: ['em-ediss', 'em-maia', 'cw-shared'] }, ada), call('PUT', 'account', { remind: true }, ada)]); assert.deepEqual((await call('GET', 'account', null, ada)).d.user.details, kept.details);
 
+  // The example student's details are never saved to an account, unless the student said they are theirs. Plans still arrive
+  { const { EXAMPLE } = require('../example.js'), ex = { v: { ...EXAMPLE }, touched: false, picked: [], courses: [], plans: { 'em-ediss': { from: '2026-12-31', done: [] } } }, put = d => call('PUT', 'account', { details: d }, ada).then(r => r.d.user.details), was = kept.details;
+    for (const touched of [false, true]) { const d = await put({ ...ex, touched }); assert.deepEqual([d.v, d.touched, d.courses], [was.v, was.touched, was.courses]); assert.ok(d.plans['em-ediss']); }
+    await query('update users set details = null where email = $1', ['ada@example.com']); assert.deepEqual((await put(ex)).v, {}, 'a new account stays empty');
+    assert.equal((await put({ ...ex, sure: true })).v.nat, 'Bangladesh'); assert.equal((await put(ex)).v.nat, 'Bangladesh', 'details that are already there are not cleared'); await put(was); }
+
   // Which reminder is due (EDISS closes 12 January, KAUST 3 January then 21 March)
   const st = (id, d) => due([id], d).map(x => x.stage + ':' + x.days).join();
   assert.deepEqual([4, 5, 8, 9, 11, 12, 13].map(d => st('em-ediss', at(2027, 1, d))), ['', '7:7', '7:4', '3:3', '3:1', '0:0', '']);

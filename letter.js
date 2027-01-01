@@ -9,7 +9,7 @@ const values = s => [...(s.ask || []), ...(s.notes || [])].filter(t => LOOKS_FOR
 function outline(s, d) {
   const n = k => (d.notes?.[k] || '').trim(), want = values(s), list = (d.courses || []).slice(0, 5), out = [];
   const add = (title, points) => out.push({ title, points: points.filter(Boolean) });
-  add('1. Who you are and what you want', [`I am applying for ${s.name}, ${s.uni}, to study for ${LEVELS[d.level]}.`, `My field is ${d.field}, and I studied in ${d.place}. ${GAP}: the name of your degree and school.`]);
+  add('1. Who you are and what you want', [`I am applying for ${s.name}, ${s.uni}, to study for ${LEVELS[d.level] || GAP + ': the degree you want'}.`, `${d.field && d.place ? `My field is ${d.field}, and I studied in ${d.place}. ` : ''}${GAP}: the name of your degree and school.`]);
   add('2. Why this place', [n('why') || `${GAP}: one course, teacher or project there that fits your plans, and why.`, n('why') && `${GAP}: name one course, teacher or project there that proves you looked closely.`]);
   add('3. What prepared you', [list.length && `Courses that helped me: ${list.join(', ')}.`, d.grade && `My grade is ${d.grade}. Use this only if it is a strong point.`, n('did') || `${GAP}: one project or result you are proud of. Say what you did, how, and what changed.`]);
   add('4. Your experience', [d.years > 0 ? `I have ${d.years} ${d.years === 1 ? 'year' : 'years'} of full-time work. ${GAP}: your job, and one thing you improved.` : `${GAP}: a school project, volunteering or part-time work. You do not need a job for this part.`]);

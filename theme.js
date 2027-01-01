@@ -1,0 +1,4 @@
+// Runs before the page is drawn, so it never flashes white. Its own file, because the security rules in vercel.json block inline scripts.
+(() => { const ask = matchMedia('(prefers-color-scheme: dark)'), own = () => { try { return localStorage.getItem('scholarship-theme'); } catch {} };
+  window.theme = t => { if (t) try { localStorage.setItem('scholarship-theme', t); } catch {} t ||= own() || (ask.matches ? 'dark' : 'light'); document.documentElement.dataset.theme = t; document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0b1120' : '#f8fafc'; const b = document.getElementById('mode'); if (b) b.title = b.ariaLabel = t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'; };
+  theme(); ask.addEventListener('change', () => theme()); addEventListener('storage', e => { if (e.key === 'scholarship-theme') theme(); }); })();

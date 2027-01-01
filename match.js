@@ -1,5 +1,5 @@
 // Pure matching logic: no page code here, so it can be tested or moved to a server.
-const DOCS = { transcript:'Transcript', degree:'Degree or school certificate', passport:'Passport', cv:'CV', motivation:'Motivation letter', referees:'Two referees', moi:'English proficiency letter from my school', waec:'WAEC or NECO English, C6 or better' };
+const DOCS = { transcript:'Transcript', degree:'Degree or school certificate', passport:'Passport', cv:'CV', motivation:'Motivation letter', moi:'English proficiency letter from my school', waec:'WAEC or NECO English, C6 or better' };
 
 // Modified Bavarian formula. Also works when 1 is the best grade.
 function germanGrade(g, best, pass) {
@@ -116,6 +116,24 @@ function match(s, p) {
   return { status, checks: c, route, english: englishLabel(english, r.eng, p), noIelts: ['letter', 'degree', 'waec', 'exempt', 'none'].includes(route) };
 }
 
+// Search that forgives small spelling mistakes. Close spellings are used only when nothing matches exactly.
+const words = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9ı]+/).filter(Boolean);
+// How many letters to change, add, remove or swap, up to `max`
+function typos(a, b, max) {
+  let old = [], row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const next = [i];
+    for (let j = 1; j <= b.length; j++) { next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1])); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) next[j] = Math.min(next[j], old[j - 2] + 1); }
+    if (Math.min(...next) > max) return max + 1; old = row; row = next; }
+  return row[b.length];
+}
+function finder(list, q) {
+  const text = s => [s.name, s.uni, s.country, s.region].join(' '), t = q.trim().toLowerCase(), want = words(q); if (!t) return { test: () => true, close: false };
+  const exact = s => text(s).toLowerCase().includes(t) || (want.length > 0 && want.every(w => words(text(s)).join(' ').includes(w)));
+  if (!want.length || list.some(exact)) return { test: exact, close: false };
+  const near = w => { const max = w.length > 7 ? 2 : w.length > 3 ? 1 : 0; return s => words(text(s)).some(x => x.startsWith(w) || (max && [x, x.slice(0, w.length), x.slice(0, w.length + 1)].some(y => typos(w, y, max) <= max))); };
+  const all = want.map(near); return { test: s => all.every(f => f(s)), close: true };
+}
+
 // The round that applies today: the later one once the first has closed
 const current = (s, now) => s.next && daysLeft(s.deadline, now) < 0 ? { ...s, deadline: s.next } : s;
 const withDays = (s, p, now) => { s = current(s, now); return { s, later: !!s.later, days: s.deadline ? daysLeft(s.deadline, now) : null, ...match(s, p) }; };
@@ -157,4 +175,4 @@ function readGrade(text) {
   if (!m) return null;
   return { grade: +m[1], best: m[2] ? 100 : m[3] ? +m[3] : null };
 }
-if (typeof module !== 'undefined') module.exports = { checkEnglish, englishNeed, checkToefl, refsFor, refsOf, gradeProblem, germanGrade, percent, match, search, bookmarks, current, reminders, calendar, googleLink, readGrade, daysLeft };
+if (typeof module !== 'undefined') module.exports = { finder, checkEnglish, englishNeed, checkToefl, refsFor, refsOf, gradeProblem, germanGrade, percent, match, search, bookmarks, current, reminders, calendar, googleLink, readGrade, daysLeft };

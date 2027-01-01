@@ -3,11 +3,15 @@
 <meta name="claude:search" content="A scholarship and university matcher with five pages: home, my details, matches, bookmarks and sign in. Enter a grade, course, nationality and documents, and see which programmes you can apply to, what is missing and the days left. Student dashboard with a left menu, top search, a navy welcome banner, match cards and country flags. Also called a scholarship search or study abroad eligibility checker.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<meta name="description" content="Enter your grade, course and country. See which scholarships you can apply to, what is missing, and how many days are left.">
+<link rel="canonical" href="https://scholarship-finder-neon.vercel.app/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-180.png">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Scholarship finder"><meta property="og:url" content="https://scholarship-finder-neon.vercel.app/">
+<meta property="og:title" content="Find the scholarships open to you"><meta property="og:description" content="Enter your grade, course and country. See which scholarships you can apply to, what is missing, and how many days are left.">
+<meta property="og:image" content="https://scholarship-finder-neon.vercel.app/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Scholarship finder: why you qualify, what is missing and what to do next">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f8fafc">
-<script>/* Before the page is drawn, so it never flashes white */
-(() => { const ask = matchMedia('(prefers-color-scheme: dark)'), own = () => { try { return localStorage.getItem('scholarship-theme'); } catch {} };
-  window.theme = t => { if (t) try { localStorage.setItem('scholarship-theme', t); } catch {} t ||= own() || (ask.matches ? 'dark' : 'light'); document.documentElement.dataset.theme = t; document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0b1120' : '#f8fafc'; const b = document.getElementById('mode'); if (b) b.title = b.ariaLabel = t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'; };
-  theme(); ask.addEventListener('change', () => theme()); addEventListener('storage', e => { if (e.key === 'scholarship-theme') theme(); }); })();</script>
+<script src="theme.js"></script>
 <link rel="stylesheet" href="style.css"></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-logo" viewBox="0 0 24 24"><path d="M5 21V11a7 7 0 0 1 14 0v10zM9.500 21v-7a2.500 2.500 0 0 1 5 0v7"/></symbol>
@@ -85,9 +89,10 @@
 <label class="f">Years of full-time work<input id="years" type="number" step="0.5" min="0" value="2" aria-describedby="yearsT"></label><p class="wide soft small" id="yearsT">No work experience yet? Put 0.</p>
 </fieldset>
 <fieldset><legend>What you have now</legend><p class="wide soft">Tick only what you already have in your hands.</p><div class="ticks wide" id="docs"></div>
+<label class="f">How many referees do you have?<select id="refs"><option value="0">None yet</option><option value="1">1</option><option value="2">2</option><option value="3">3 or more</option></select></label><p class="wide soft small">A referee is a lecturer or manager who will write a letter for you.</p>
 <h2 class="wide">Tests you have taken</h2><div class="ticks wide" id="tests"></div>
 <div class="three wide" id="scores"><label class="f">IELTS score<input id="ielts" type="number" inputmode="decimal" step="0.5" min="0" max="9" placeholder="For example 6.5"></label>
-<label class="f">TOEFL iBT score<input id="toefl" type="number" inputmode="numeric" min="0" max="120" placeholder="For example 90"></label>
+<label class="f">Your TOEFL scale<select id="tscale"><option value="">Choose the scale</option><option value="120">Old: 0 to 120</option><option value="6">New: 1 to 6 (since January 2026)</option></select></label><label class="f">TOEFL iBT score<input id="toefl" type="number" inputmode="decimal" min="0" max="120" step="any"></label>
 <label class="f">GRE score (optional)<input id="greS" type="number" inputmode="numeric" min="260" max="340" placeholder="For example 310"></label></div>
 </fieldset>
 <div class="row end"><button type="button" class="btn line" id="back">Back</button><button type="submit" class="btn" id="fwd">Next</button></div>
@@ -98,7 +103,7 @@
 <h1 tabindex="-1" id="head" aria-live="polite"></h1><p class="soft" id="sub"></p>
 <p class="note" id="example">These results are for an example student. <a href="#profile">Enter my details</a></p>
 <p class="row" id="one" hidden><a class="btn" href="#matches">See all my matches</a><a class="btn line" href="#profile">Enter my details</a></p>
-<div id="filters"><div class="filt"><select id="place" aria-label="Part of the world"></select><select id="region" aria-label="State or region"></select><select id="fund" aria-label="Funding"><option value="">All programmes</option><option value="1">Scholarships only</option></select><select id="noielts" aria-label="IELTS"><option value="">With or without IELTS</option><option value="1">No IELTS needed for me</option></select></div>
+<div id="filters"><button type="button" class="btn line" id="filtB" aria-expanded="false" aria-controls="filt"></button><div class="filt" id="filt"><select id="place" aria-label="Part of the world"></select><select id="region" aria-label="State or region"></select><select id="fund" aria-label="Funding"><option value="">All programmes</option><option value="1">Scholarships only</option></select><select id="noielts" aria-label="IELTS"><option value="">With or without IELTS</option><option value="1">No IELTS needed for me</option></select></div>
 <div class="tabs" id="tabs"></div></div><div class="list" id="list"></div><p class="soft small" id="foot"></p></div></section>
 
 <section class="page" id="bookmarks" hidden><div>

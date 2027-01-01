@@ -68,4 +68,9 @@ a.deepEqual(rows('Linear Algebra 6.0 1.7\nAnalysis I 9.0 2.3\nDatabase Systems 6
 a.equal(t.readTotal('Total Units Registered: 160',[{units:3}]),160);a.equal(t.readTotal('Total Units: 2',[{units:3}]),null);
 const E=t.toEcts([{units:30,subject:'algebra'},{units:90,subject:'programming'}],4,160);a.equal(E.areas.maths,45);a.equal(E.areas.computing,135);a.equal(t.toEcts([{units:null,subject:'algebra'}],4,0),null);
 const W=new Set(require('./tests/data-sample.js').WORLD);a.equal(W.size,198);for(const s of L)for(const n of [...(s.rules.nat||[]),...(s.rules.eng?.waec||[]),...(s.rules.eng?.exempt||[])])a.ok(W.has(n),n);
+// Search with spelling mistakes
+{const hits=q=>{const{test,close}=m.finder(L,q);return[L.filter(test).length,close]};const real=hits('commonwealth');a.ok(real[0]>0&&!real[1]);a.deepEqual(hits('comonwealth'),[real[0],true]);a.equal(hits('kuast')[1],true);a.ok(hits('kuast')[0]>=1);a.equal(hits('zzzzqq')[0],0);a.equal(hits('')[0],L.length)}
+// The two TOEFL scales are never mixed: a 5 on the new scale is not 5 out of 120
+{const e={ielts:6.5,toefl:90,moi:false},q=x=>m.checkToefl(e,x);a.equal(q({toefl:95}),'ok');a.equal(q({toefl:80}),'fix');a.notEqual(q({toefl6:3}),'ok');a.equal(q({toefl6:6}),'ok')}
+a.equal(m.refsOf({docs:{referees:true}}),2);a.equal(m.refsOf({refs:3,docs:{referees:true}}),3);a.equal(m.refsOf({refs:0,docs:{}}),0);
 console.log('all passed',L.length,'entries;',m.search(L,p,now).map(x=>x.s.id+':'+x.status).join(' '));

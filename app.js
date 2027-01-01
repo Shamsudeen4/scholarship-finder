@@ -36,19 +36,22 @@ const LIMITS = [
   [['age'], between('age', 15, 99, 'Enter an age between 15 and 99.', 1), 2],
   [['years'], between('years', 0, 60, 'Enter 0 or more years, up to 60.'), 2],
   [['ielts'], between('ielts', 0, 9, 'IELTS scores go from 0 to 9, in steps of 0.5.', .5), 3],
-  [['toefl'], between('toefl', 0, 120, 'TOEFL iBT scores go from 0 to 120.', 1), 3],
+  [['toefl', 'tscale'], () => { const k = $('tscale').value; return !k ? $('toefl').value === '' ? '' : 'Choose the scale of your score first.' : k === '6' ? between('toefl', 1, 6, 'On the new scale, TOEFL scores go from 1 to 6, in steps of 0.5.', .5)() : between('toefl', 0, 120, 'On the old scale, TOEFL scores go from 0 to 120.', 1)(); }, 3],
   [['greS'], between('greS', 260, 340, 'GRE scores go from 260 to 340.', 1), 3]];
 for (const [[id]] of LIMITS) { const e = $(id); if (id === 'grade') { e.setAttribute('aria-describedby', 'conv'); continue; }
   const m = document.createElement('small'); m.className = 'err'; m.id = 'err-' + id; m.hidden = true; e.after(m); e.setAttribute('aria-describedby', [e.getAttribute('aria-describedby'), m.id].filter(Boolean).join(' ')); }
 const good = {}; // The last right value of each field. A wrong one is never saved or used.
 const UNIT = 'Credit units must be between 0.5 and 60.', unitOk = v => v >= .5 && v <= 60;
 const settle = () => { for (const [ids, wrong] of LIMITS) if (!wrong()) for (const id of ids) good[id] = $(id).value; };
-const state = () => ({ v: Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : good[e.id] ?? e.value])), saved, touched, picked, courses, plans });
+const state = () => (settle(), { v: Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : good[e.id] ?? e.value])), saved, touched, picked, courses, plans });
 settle(); const blank = JSON.stringify(state());
 const load = d => { if (!d?.v) return; const v = d.v;
   // Details saved by the first version of this form
   if (!d.picked) { d.picked = COUNTRIES.filter((c, i) => v['c-' + i]); if (COUNTRIES.every((c, i) => v['c-' + i] !== false)) d.picked = [];
     v['t-ielts'] = !!v.ielts; v['t-toefl'] = !!v.toefl; v['t-gre'] = !!v.gre; if (v.studied === 'other' && WORLD.includes(v.nat) && ![...NATIVE, ...EUROPE].includes(v.nat)) v.studied = v.nat; }
+  // Before the number of referees and the TOEFL scale were asked
+  if (!('refs' in v)) v.refs = v['d-referees'] ? '2' : '0';
+  if (!('tscale' in v)) v.tscale = v.toefl ? '120' : '';
   for (const e of inputs) if (e.id in v) { e.type === 'checkbox' ? e.checked = v[e.id] : e.value = v[e.id]; if (e.matches('select') && e.selectedIndex < 0) e.value = ''; }
   saved = d.saved || []; touched = d.touched; picked = (d.picked || []).filter(c => COUNTRIES.includes(c)); courses = d.courses || []; plans = d.plans || {};
   // Wrong numbers saved before these checks existed are emptied, not used
@@ -61,7 +64,7 @@ try { load(JSON.parse(localStorage.getItem(KEY))); } catch {}
 let online = false, user = null, timer;
 const num = id => { const v = good[id] ?? $(id).value; return v === '' ? NaN : +v; };
 const profile = () => ({ nat: $('nat').value, age: num('age') || 0, level: $('level').value, field: $('field').value, grade: num('grade'), best: num('best'), pass: num('pass'),
-  studied: NATIVE.includes($('studied').value) ? 'native' : EUROPE.includes($('studied').value) ? 'europe' : 'other', studiedIn: $('studied').value, taught: !!$('taught').value, years: num('years') || 0, ielts: $('t-ielts').checked && num('ielts') || 0, toefl: $('t-toefl').checked && num('toefl') || 0, gre: $('t-gre').checked,
+  studied: NATIVE.includes($('studied').value) ? 'native' : EUROPE.includes($('studied').value) ? 'europe' : 'other', studiedIn: $('studied').value, taught: !!$('taught').value, years: num('years') || 0, ielts: $('t-ielts').checked && num('ielts') || 0, toefl: $('t-toefl').checked && good.tscale === '120' && num('toefl') || 0, toefl6: $('t-toefl').checked && good.tscale === '6' && num('toefl') || 0, refs: +$('refs').value, gre: $('t-gre').checked,
   ects: $('level').value === 'bachelor' || !courses.length ? null : toEcts(courses, num('span'), num('units')),
   docs: Object.fromEntries(Object.keys(DOCS).map(k => [k, $('d-' + k).checked])), countries: picked.length ? [...picked, 'Worldwide'] : COUNTRIES });
 
@@ -101,7 +104,7 @@ function appliedCard({ s }) {
 }
 const byText = t => t.done ? '' : t.late ? '<span class="by hot">Do it now</span>' : t.by ? `<span class="by ${urge(daysLeft(t.by))}">${t.by === TODAY() ? 'Today' : 'By ' + day(t.by).slice(0, daysLeft(t.by) < 300 ? -5 : undefined)}</span>` : '';
 const stepHtml = (t, id, place) => { const key = `${place}-${t.key}-${t.own ? id : ''}`, names = place === 'todo' ? t.names.map(s => t.names.length > 1 ? s.name : `${s.name}, ${s.uni}`) : [], test = t.key === 'test';
-  return `<li class="${t.done ? 'done' : ''}">${test ? `<i class="dot" aria-hidden="true"></i>` : `<input type="checkbox" id="${key}" data-step-key="${t.key}" data-of="${t.own ? id : ''}" ${t.done ? 'checked' : ''}>`}<div><${test ? 'b' : `label for="${key}"`}>${esc(t.title)}</${test ? 'b' : 'label'}>${names.length ? `<small>For ${esc(names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and '))}</small>` : ''}${t.done ? '' : `${t.hint ? `<small>${esc(t.hint)}</small>` : ''}${test ? '<a href="#profile" data-scores="1">Add my score</a>' : ''}${t.list ? place === 'todo' ? `<a href="#p-${id}" data-plan-of="${id}">See what to check</a>` : `<ul>${t.list.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}`}</div>${byText(t)}</li>`; };
+  return `<li class="${t.done ? 'done' : ''}">${test ? `<i class="dot" aria-hidden="true"></i>` : `<input type="checkbox" id="${key}" data-step-key="${t.key}" data-of="${t.own ? id : ''}" ${t.need ? `data-need="${t.need}"` : ''} ${t.done ? 'checked' : ''}>`}<div><${test ? 'b' : `label for="${key}"`}>${esc(t.title)}</${test ? 'b' : 'label'}>${names.length ? `<small>For ${esc(names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and '))}</small>` : ''}${t.done ? '' : `${t.hint ? `<small>${esc(t.hint)}</small>` : ''}${test ? '<a href="#profile" data-scores="1">Add my score</a>' : ''}${t.list ? place === 'todo' ? `<a href="#p-${id}" data-plan-of="${id}">See what to check</a>` : `<ul>${t.list.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}`}</div>${byText(t)}</li>`; };
 function planHtml(x, plan) {
   const id = x.s.id; if (!touched || !plan) return '';
   return `<details class="plan" data-id="plan-${id}" ${opened.has('plan-' + id) ? 'open' : ''}><summary>Application plan: ${plan.ready} of ${plan.total} done</summary><i class="meter" aria-hidden="true"><u style="width:${plan.ready / plan.total * 100}%"></u></i>
@@ -127,6 +130,7 @@ function draw() {
     if (m.textContent !== say) m.textContent = say; m.hidden = !say; m.classList.toggle('soft', !t); m.classList.toggle('warn', !!t); t ? $(id).setAttribute('aria-invalid', 'true') : $(id).removeAttribute('aria-invalid'); }
   for (const e of document.querySelectorAll('.own')) e.hidden = !!$('scale').value;
   for (const [k, id] of [['ielts', 'ielts'], ['toefl', 'toefl'], ['gre', 'greS']]) $(id).parentNode.hidden = !$('t-' + k).checked;
+  $('tscale').parentNode.hidden = !$('t-toefl').checked; $('toefl').placeholder = `For example ${$('tscale').value === '6' ? '4.5' : '90'}`;
   subjects(); where2go();
   $('d-waec').parentNode.hidden = !WA.includes(p.nat);
 
@@ -141,18 +145,20 @@ function draw() {
   const regions = [...new Set(all.map(x => x.s.region))].filter(r => r !== 'Nationwide').sort(), r0 = $('region').value;
   $('region').innerHTML = '<option value="">All states and regions</option>' + regions.map(r => `<option>${r}</option>`).join('');
   $('region').value = regions.includes(r0) ? r0 : '';
-  const q = $('q').value.trim().toLowerCase();
-  all = all.filter(x => (!$('region').value || x.s.region === $('region').value) && (!$('fund').value || x.s.funded) && (!$('noielts').value || x.noIelts) && (x.s.name + x.s.uni + x.s.country + x.s.region).toLowerCase().includes(q));
+  const q = $('q').value.trim(), { test, close } = finder(PROGRAMMES, q);
+  all = all.filter(x => (!$('region').value || x.s.region === $('region').value) && (!$('fund').value || x.s.funded) && (!$('noielts').value || x.noIelts) && test(x.s));
   const later = all.filter(x => x.later); all = all.filter(x => !x.later).sort((a, b) => (a.status !== 'ready') - (b.status !== 'ready'));
   const n = k => count(all, k), good = n('ready') + n('ask');
   $('head').textContent = n('ready') ? `${n('ready')} ready to apply${n('ask') ? `, ${n('ask')} possible` : ''}` : n('ask') ? `${n('ask')} possible ${n('ask') === 1 ? 'match' : 'matches'}` : 'No matches yet';
   if (q && !good && all.length + later.length) $('head').textContent = 'Search results';
-  $('sub').textContent = q && !good && all.length + later.length ? 'Found, but not one you can apply to yet. See why below.' : n('ready') ? `You meet every rule we found for ${n('ready')}, shown first.${n('ask') ? ` ${n('ask')} more ${n('ask') === 1 ? 'looks' : 'look'} possible, with details to confirm.` : ''}` : n('ask') ? 'Nothing rules you out. Next step: open “Rules” on the first one, then confirm the points marked “Confirm” on its official page.' : 'Try more places or clear a filter.';
+  $('sub').textContent = q && !good && all.length + later.length ? 'Found, but not one you can apply to yet. See why below.' : n('ready') ? `You meet every rule we found for ${n('ready')}, shown first.${n('ask') ? ` ${n('ask')} more ${n('ask') === 1 ? 'looks' : 'look'} possible, with details to confirm.` : ''}` : n('ask') ? 'Next step: open “Rules” on the first one, and confirm its open points on the official page.' : 'Try more places or clear a filter.';
+  if (close && all.length + later.length) $('sub').textContent = `No exact match for “${q}”, so these are close spellings. ` + $('sub').textContent;
+  const on = ['region', 'fund', 'noielts'].filter(id => $(id).value).length + ($('place').value !== 'all'); $('filtB').textContent = on ? `Filters (${on} on)` : 'Filters';
   const T = { open: ['Can apply or likely', good], fix: [NAMES.fix, n('fix')], later: ['Opens later', later.length], no: [NAMES.no, n('no')] };
   // A search opens the tab that holds its results
   if (q && !find && !T[tab][1]) tab = Object.keys(T).find(k => T[k][1]) || tab;
   $('tabs').innerHTML = Object.entries(T).map(([k, [t, c]]) => `<button type="button" id="tab-${k}" data-tab="${k}" aria-pressed="${k === tab}">${t} <span>${c}</span></button>`).join('');
-  const got = q ? PROGRAMMES.filter(s => applied(s.id) && (s.name + s.uni + s.country + s.region).toLowerCase().includes(q)) : [];
+  const got = q ? PROGRAMMES.filter(s => applied(s.id) && test(s)) : [];
   const show = tab === 'later' ? later : all.filter(x => tab === 'open' ? ['ready', 'ask'].includes(x.status) : x.status === tab);
   $('list').innerHTML = page !== 'matches' ? '' : show.map(x => card(x)).join('') || `<div class="empty"><p>${q && got.length ? `You already applied to ${esc(got[0].name)}. It is under Bookmarks, in Applied.` : q ? `Nothing found for “${esc($('q').value.trim())}” with your level, course and places.` : p.level !== 'master' ? 'Nothing here. Look under “Opens later”. This first version mostly covers master’s programmes.' : 'Nothing here. Try more places, or look under “Something missing”.'}</p>${q && $('place').value === 'all' ? '<button type="button" class="btn" data-go="clear">Clear the search</button>' : '<button type="button" class="btn" data-go="all">Search everywhere</button>'}</div>`;
   $('foot').textContent = `${PROGRAMMES.length} programmes in the database, list updated ${CHECKED}.`;
@@ -287,13 +293,15 @@ $('rows').addEventListener('click', e => { const i = e.target.dataset.drop; if (
 const change = () => { touched = true; store(); push(); draw(); };
 $('form').addEventListener('input', e => { if (e.target.id === 'file') return;
   if (e.target.id === 'scale' && $('scale').value) [$('best').value, $('pass').value] = $('scale').value.split(',');
-  if (/^t-/.test(e.target.id) && e.target.checked) { change(); return $({ 't-ielts': 'ielts', 't-toefl': 'toefl', 't-gre': 'greS' }[e.target.id]).focus(); }
+  if (e.target.id === 'tscale') $('toefl').value = ''; // A score means nothing on the other scale
+  if (/^t-/.test(e.target.id) && e.target.checked) { change(); return $({ 't-ielts': 'ielts', 't-toefl': $('tscale').value ? 'toefl' : 'tscale', 't-gre': 'greS' }[e.target.id]).focus(); }
   change(); });
 $('form').addEventListener('submit', e => { e.preventDefault(); if (stuck(step)) return; if (step === 3) { go('matches'); focusPage(); } else { toStep(step + 1); scrollTo(0, 0); $('steps').children[step].focus({ preventScroll: true }); } });
 $('back').onclick = () => { toStep(step - 1); $('steps').children[step].focus({ preventScroll: true }); };
 $('none').onclick = () => { picked = []; change(); $('places').querySelector('button').focus(); };
 $('place').onchange = () => { const v = $('place').value; if (v !== 'own') pick(v === 'all' ? [] : CONTINENTS[v]); };
 for (const id of ['region', 'fund', 'noielts']) $(id).addEventListener('input', draw);
+$('filtB').onclick = () => $('filtB').setAttribute('aria-expanded', $('filt').classList.toggle('open'));
 $('q').addEventListener('input', () => { if (page !== 'matches') go('matches'); find = ''; draw(); });
 document.addEventListener('toggle', e => { const id = e.target.dataset?.id; if (id) e.target.open ? opened.add(id) : opened.delete(id); }, true);
 document.addEventListener('click', e => {
@@ -322,6 +330,7 @@ $('bookmarks').addEventListener('change', e => { const { result, when } = e.targ
   const list = e.target.closest('ul'), at = [...list.querySelectorAll('[data-step-key]')].indexOf(e.target), id = e.target.id;
   if (of && k === 'send') return on ? iApplied(of) : setApplied(of, false);
   if (of) { const o = plans[of] ||= { from: TODAY(), done: [] }; o.done = on ? [...new Set([...o.done, k])] : o.done.filter(x => x !== k); }
+  else if (k === 'referees') { const n = +e.target.dataset.need, have = +$('refs').value; $('refs').value = on ? Math.max(n, have) : Math.min(n - 1, have); }
   else $(k === 'gre' ? 't-gre' : 'd-' + k).checked = on;
   store(); push(); draw();
   const left = $('todoL').querySelectorAll('[data-step-key]'); ($(id) || left[Math.min(at, left.length - 1)] || $('todoH')).focus({ preventScroll: true }); });

@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://scholarship-finder-neon.vercel.app/sitemap.xml

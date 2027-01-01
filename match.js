@@ -8,23 +8,47 @@ function germanGrade(g, best, pass) {
   return Math.floor((1 + 3 * (best - g) / (best - pass)) * 10 + 1e-9) / 10;
 }
 const percent = (g, best, pass) => germanGrade(g, best, pass) === null || best < pass ? null : g / best * 100;
+// What is wrong with a grade, in words, or '' when it is fine. Every grading scale goes through here, also when 1 is the best grade.
+function gradeProblem(g, best, pass) {
+  if (![best, pass].every(x => Number.isFinite(x) && x >= 0 && x <= 1000)) return 'Enter the best possible grade and the lowest pass.';
+  if (best === pass) return 'The best possible grade and the lowest pass cannot be the same.';
+  return Number.isFinite(g) && g >= Math.min(best, pass) && g <= Math.max(best, pass) ? '' : `Enter a grade between ${Math.min(best, pass)} and ${Math.max(best, pass)}.`;
+}
 const daysLeft = (iso, now = new Date()) => { const [y, m, d] = iso.split('-').map(Number);
   return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5); };
+
+// TOEFL has two scales since 21 January 2026. This is the official ETS table: each new score and the lowest old score it stands for.
+// https://www.ets.org/toefl/institutions/ibt/score-scale-update.html
+const TOEFL = [[6, 114], [5.5, 107], [5, 95], [4.5, 86], [4, 72], [3.5, 58], [3, 44], [2.5, 34], [2, 24], [1.5, 12], [1, 0]];
+const oldToefl = n => { const i = TOEFL.findIndex(([s]) => s === n); return i < 0 ? null : [TOEFL[i][1], i ? TOEFL[i - 1][1] - 1 : 120]; };
+// 'ok', 'fix', or the text to confirm. Scores on two scales are only compared through the table above.
+function checkToefl(e, p) {
+  const both = [];
+  if (p.toefl6) { const r = oldToefl(p.toefl6);
+    if (e.toefl6) both.push(p.toefl6 >= e.toefl6 ? 'ok' : 'fix');
+    else if (e.toefl && r) both.push(r[0] >= e.toefl ? 'ok' : r[1] < e.toefl ? 'fix' : `Your TOEFL ${p.toefl6.toFixed(1)} stands for ${r[0]} to ${r[1]} on the old scale, by the official ETS table. They want ${e.toefl}, so ask them.`); }
+  if (p.toefl) { if (e.toefl) both.push(p.toefl >= e.toefl ? 'ok' : 'fix'); else if (e.toefl6) both.push(p.toefl >= oldToefl(e.toefl6)[0] ? 'ok' : 'fix'); }
+  return both.includes('ok') ? 'ok' : both.find(x => x !== 'fix') || (both.length ? 'fix' : null);
+}
+// What the scholarship asks for, in words: "IELTS 6.5 or TOEFL 92 (4.5 on the new scale)"
+const englishNeed = e => [e.ielts && 'IELTS ' + e.ielts.toFixed(1), e.toefl ? `TOEFL ${e.toefl}` + (e.toefl6 ? ` (${e.toefl6.toFixed(1)} on the new scale)` : '') : e.toefl6 && `TOEFL ${e.toefl6.toFixed(1)} on the new scale`].filter(Boolean).join(' or ');
 
 // Returns [state, text, route]. route says how English is proved: letter, degree, waec, exempt, none, test or unknown.
 function checkEnglish(e, p) {
   if (e.none) return ['ok', 'The scholarship asks for no IELTS. Your UK university must still confirm your English.', 'none'];
-  const score = [e.ielts && 'IELTS ' + e.ielts.toFixed(1), e.toefl && 'TOEFL ' + e.toefl].filter(Boolean).join(' or ');
+  const score = englishNeed(e), toefl = checkToefl(e, p), parts = e.min ? ' ' + e.min : '';
   const need = e.level ? `English level ${e.level} (about ${score})` : score;
-  if ((e.ielts && p.ielts >= e.ielts) || (e.toefl && p.toefl >= e.toefl)) return ['ok', `Your English score meets ${need}.`, 'test'];
+  if ((e.ielts && p.ielts >= e.ielts) || toefl === 'ok') return ['ok', `Your English score meets ${need}.${parts}`, 'test'];
+  if (p.taught && e.degreeIn?.includes(p.studiedIn)) return ['ok', `Your English-taught degree from ${p.studiedIn} replaces the test.`, 'degree'];
   if (e.exempt?.includes(p.nat)) return e.exemptText ? ['ok', e.exemptText, 'exempt'] : ['ask', `${p.nat} is listed as exempt from the English test. Confirm with the department.`, 'exempt'];
   if (e.native && p.studied === 'native') return ['ok', 'Your degree from an English-speaking country replaces the test.', 'degree'];
   if (e.europe && p.studied === 'europe' && p.taught) return ['ok', 'Your English-taught European degree replaces the test.', 'degree'];
   if (e.waec?.includes(p.nat) && p.docs.waec) return ['ok', 'WAEC or NECO English can replace IELTS here. Check the grade and age limit.', 'waec'];
   if (p.taught && e.moi === true) return p.docs.moi ? ['ok', 'Your English proficiency letter replaces IELTS here.', 'letter'] : ['fix', 'Ask your school for an English proficiency letter. It replaces IELTS here.', 'letter'];
   if (e.moi === null && p.taught) return ['ask', 'We could not confirm if your English proficiency letter replaces IELTS here.', 'unknown'];
+  if (toefl && toefl !== 'fix') return ['ask', toefl, 'test'];
   if (!need) return ['ask', 'Check which English proof is accepted.', 'unknown'];
-  return ['fix', `You need ${need}.` + (e.moi === false && p.taught ? ' An English proficiency letter is not accepted.' : ''), 'test'];
+  return ['fix', `You need ${need}.${parts}` + (e.moi === false && p.taught ? ' An English proficiency letter is not accepted.' : ''), 'test'];
 }
 
 const AREA = { maths:'maths and statistics', computing:'computer science', natural:'natural sciences', health:'health or nutrition', mechanics:'mechanics, heat and fluids', economics:'economics', data:'maths, statistics and computer science', physics:'physics', electrical:'electronics or information technology' };
@@ -48,6 +72,19 @@ function checkCourses(r, p) {
   return miss.length ? ['ask', `${verb} courses in ${names(r.courses)}. We did not see ${names(miss)} in your transcript.`] : ['ok', `Your transcript shows the courses they ${r.advised ? 'recommend' : 'want'}: ${names(r.courses)}.`];
 }
 
+// The one-line label on a card. It is made from the same result as the rules list, so the two can never disagree.
+function englishLabel([state, , route], e, p) {
+  if (!e) return 'English proof to confirm';
+  const need = englishNeed(e);
+  if (route === 'test') return state === 'ok' ? `Your ${e.ielts && p.ielts >= e.ielts ? 'IELTS' : 'TOEFL'} meets the rule` : state === 'ask' ? 'Your TOEFL score is close: confirm it' : p.ielts || p.toefl || p.toefl6 ? `Your English score is below ${need}` : `${need || 'IELTS or TOEFL'} needed`;
+  if (route === 'letter') return state === 'ok' ? 'No IELTS needed: they accept your English proficiency letter' : 'No IELTS needed if you get an English proficiency letter';
+  if (route === 'exempt') return state === 'ok' ? 'No IELTS needed: your country is on the exempt list' : 'You may not need IELTS: confirm the exemption';
+  return { degree: 'No IELTS needed: your degree counts', waec: 'No IELTS needed: they accept WAEC or NECO English', none: 'No IELTS asked by the scholarship' }[route] || (need ? `${need}, or a letter from your school: confirm` : 'English proof to confirm');
+}
+
+// How many referees a scholarship wants, and how many the student has. 3 means three or more.
+const refsFor = s => s.rules.refs ?? (s.docs.includes('referees') ? 2 : 0), refsOf = p => p.refs ?? (p.docs.referees ? 2 : 0);
+
 // Returns {status, checks}. ready: meets every rule. ask: nothing against you, confirm details.
 // fix: something you can still get. no: a rule you do not meet.
 function match(s, p) {
@@ -62,16 +99,21 @@ function match(s, p) {
     v === null ? add('ask', `Needs at least ${label}.`) : v >= min ? add('ok', `Your grade is ${Math.floor(v)}%. The minimum is ${label}.`) : add(r.pctSoft ? 'ask' : 'no', `Your grade is ${Math.floor(v)}% and the minimum is ${label}.` + (r.pctSoft ? ' ' + r.pctSoft : '')); }
   for (const x of r.credits || []) add(...checkCredits(x, p));
   if (r.courses) add(...checkCourses(r, p));
-  if (r.work) { const h = (p.years || 0) * 1800; h >= r.work ? add('ok', `You have enough work experience (${r.work.toLocaleString('en')} hours).`) : add('no', `Needs ${r.work.toLocaleString('en')} hours of work experience, about ${(r.work / 1800).toFixed(1)} years full time.`); }
-  if (r.eng) add(...checkEnglish(r.eng, p).slice(0, 2));
+  if (r.workFree?.includes(p.nat)) add('ask', 'They set no minimum hours of work for your country, but you must show proof of the work you have done.');
+  else if (r.work) { const h = (p.years || 0) * 1800; h >= r.work ? add('ok', `You have enough work experience (${r.work.toLocaleString('en')} hours).`) : add('no', `Needs ${r.work.toLocaleString('en')} hours of work experience, about ${(r.work / 1800).toFixed(1)} years full time.`); }
+  const english = r.eng ? checkEnglish(r.eng, p) : ['ask', 'Check which English proof is accepted.', 'unknown'];
+  // Without a rule, say so once: often `ask` already mentions it
+  if (r.eng || !(s.ask || []).some(t => /english|ielts|toefl|language/i.test(t))) add(...english.slice(0, 2));
   if (r.gre === false) add('ok', 'GRE is not required.');
   if (r.gre === 'outside-europe') p.gre ? add('ok', 'You have a GRE score. There is no minimum.') : p.studied === 'europe' ? add('ok', 'GRE is not needed with a European degree.') : add('fix', 'Take the GRE. It is needed for degrees from outside Europe, with no minimum score.');
-  for (const d of s.docs) p.docs[d] ? add('ok', `${DOCS[d]}: you have it.`) : add('fix', `${DOCS[d]}: still to get.`);
+  const need = refsFor(s), have = refsOf(p);
+  if (need) have >= need ? add('ok', `${need === 1 ? 'One referee' : need === 2 ? 'Two referees' : need + ' referees'}: you have enough.`) : add('fix', `You need ${need} ${need === 1 ? 'referee' : 'referees'}, and you have ${have || 'none yet'}.`);
+  for (const d of s.docs) if (d !== 'referees') p.docs[d] ? add('ok', `${DOCS[d]}: you have it.`) : add('fix', `${DOCS[d]}: still to get.`);
   for (const a of s.ask || []) add('ask', a);
   const status = ['no', 'fix', 'ask'].find(k => c.some(x => x.state === k)) || 'ready';
   // How English could be proved without any test score
-  const route = r.eng ? checkEnglish(r.eng, { ...p, ielts: 0, toefl: 0 })[2] : 'unknown';
-  return { status, checks: c, route, noIelts: ['letter', 'degree', 'waec', 'exempt', 'none'].includes(route) };
+  const route = r.eng ? checkEnglish(r.eng, { ...p, ielts: 0, toefl: 0, toefl6: 0 })[2] : 'unknown';
+  return { status, checks: c, route, english: englishLabel(english, r.eng, p), noIelts: ['letter', 'degree', 'waec', 'exempt', 'none'].includes(route) };
 }
 
 // The round that applies today: the later one once the first has closed
@@ -115,4 +157,4 @@ function readGrade(text) {
   if (!m) return null;
   return { grade: +m[1], best: m[2] ? 100 : m[3] ? +m[3] : null };
 }
-if (typeof module !== 'undefined') module.exports = { checkEnglish, germanGrade, percent, match, search, bookmarks, current, reminders, calendar, googleLink, readGrade, daysLeft };
+if (typeof module !== 'undefined') module.exports = { checkEnglish, englishNeed, checkToefl, refsFor, refsOf, gradeProblem, germanGrade, percent, match, search, bookmarks, current, reminders, calendar, googleLink, readGrade, daysLeft };

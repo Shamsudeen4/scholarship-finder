@@ -56,7 +56,7 @@
 <section class="page" id="profile" hidden><div class="two"><div class="panel">
 <h1 tabindex="-1">My details</h1><p class="soft" id="sample">These details belong to an example student. Replace them with yours.</p>
 <div class="steps" id="steps"></div>
-<form id="form" autocomplete="off">
+<form id="form" autocomplete="off" novalidate>
 <fieldset><legend>Where do you want to go?</legend><p class="wide soft">Open a part of the world and tick the countries you like. Leave it empty to search everywhere.</p>
 <div class="wide picked"><p id="pickedT" role="status"></p><button type="button" class="btn line" id="none">Search everywhere</button></div>
 <div class="wide places" id="places"></div></fieldset>
@@ -75,7 +75,7 @@
 <p id="scan" role="status">PDF, scan or clear photos. The file is read on your own device and never uploaded.</p></div>
 <div class="wide courses" id="courses" hidden><h2>Your subjects in ECTS</h2><div id="bars"></div>
 <div class="three"><label class="f">Length of your degree<select id="span"><option value="3">3 years</option><option value="4" selected>4 years</option><option value="5">5 years</option><option value="6">6 years</option></select></label>
-<label class="f">Total credit units<input id="units" type="number" inputmode="numeric" min="0" max="400"></label></div>
+<label class="f">Total credit units<input id="units" type="number" inputmode="numeric" min="10" max="600"></label></div>
 <p class="soft small" id="ectsT"></p>
 <details id="listBox"><summary id="listT"></summary><p class="soft small">Fix anything we read wrongly. Courses you failed are left out.</p><div id="rows"></div><div class="row"><button type="button" class="btn line" id="addRow">Add a course</button><button type="button" class="btn line" id="clearRows">Remove my courses</button></div></details></div>
 </fieldset>

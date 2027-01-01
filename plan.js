@@ -13,6 +13,7 @@ const STEP = {
   motivation: [14, 'Write your motivation letter', 'Change it for each scholarship: why this course, and why you.'],
   send: [4, 'Send your application', 'Do not wait for the last day. Sites can be slow then.'],
 };
+const refTitle = n => `Ask ${['', 'one', 'two', 'three'][n] || n} ${n === 1 ? 'referee' : 'referees'}`;
 const shiftDay = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 const gap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
@@ -24,10 +25,11 @@ function makePlan(x, p, own, today) {
   const add = (key, ok, more) => steps.push({ key, title: STEP[key][1], hint: STEP[key][2], done: ok, ...more });
   const confirm = checks.filter(c => c.state === 'ask').map(c => c.text);
   if (confirm.length) add('confirm', done.includes('confirm'), { own: true, list: confirm });
-  for (const d of s.docs) add(d, !!p.docs[d]);
-  if (r.eng) { const [state, , route] = checkEnglish(r.eng, p), need = [r.eng.ielts && 'IELTS ' + r.eng.ielts.toFixed(1), r.eng.toefl && 'TOEFL ' + r.eng.toefl].filter(Boolean).join(' or ');
+  for (const d of s.docs) if (d !== 'referees') add(d, !!p.docs[d]);
+  const need = refsFor(s); if (need) add('referees', refsOf(p) >= need, { title: refTitle(need), need });
+  if (r.eng) { const [state, , route] = checkEnglish(r.eng, p), say = englishNeed(r.eng);
     if (route === 'letter') add('moi', state === 'ok');
-    else if (route === 'test') add('test', state === 'ok', { title: `Get ${need}`, ielts: r.eng.ielts || 0, toefl: r.eng.toefl || 0 }); }
+    else if (route === 'test') add('test', state === 'ok', { title: `Get ${say}`, ielts: r.eng.ielts || 0, toefl: r.eng.toefl || 0, toefl6: r.eng.toefl6 || 0 }); }
   if (r.gre === 'outside-europe' && p.studied !== 'europe') add('gre', !!p.gre);
   add('send', done.includes('send'), { own: true });
   // With less time than usual, every step moves closer together
@@ -47,8 +49,9 @@ function nextSteps(items) {
     if (t.own) { all.push({ ...t, id: x.s.id, names: [x.s] }); continue; }
     const o = shared[t.key]; if (!o) { all.push(shared[t.key] = { ...t, names: [x.s] }); continue; }
     o.names.push(x.s); o.late ||= t.late; if (t.by && (!o.by || t.by < o.by)) o.by = t.by;
-    if (t.key === 'test') { o.ielts = Math.max(o.ielts, t.ielts); o.toefl = Math.max(o.toefl, t.toefl); o.title = 'Get ' + [o.ielts && 'IELTS ' + o.ielts.toFixed(1), o.toefl && 'TOEFL ' + o.toefl].filter(Boolean).join(' or '); }
+    if (t.key === 'test') { o.ielts = Math.max(o.ielts, t.ielts); o.toefl = Math.max(o.toefl, t.toefl); o.toefl6 = Math.max(o.toefl6, t.toefl6); o.title = 'Get ' + englishNeed(o); }
+    if (t.key === 'referees') { o.need = Math.max(o.need, t.need); o.title = refTitle(o.need); }
   }
   return all.sort((a, b) => (a.by || '9').localeCompare(b.by || '9') || STEP[b.key][0] - STEP[a.key][0]);
 }
-if (typeof module !== 'undefined') { Object.assign(globalThis, { checkEnglish: require('./match.js').checkEnglish }); module.exports = { makePlan, nextSteps, STEP }; }
+if (typeof module !== 'undefined') { Object.assign(globalThis, (({ checkEnglish, englishNeed, refsFor, refsOf }) => ({ checkEnglish, englishNeed, refsFor, refsOf }))(require('./match.js'))); module.exports = { makePlan, nextSteps, STEP }; }

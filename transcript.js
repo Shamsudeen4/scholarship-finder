@@ -91,7 +91,7 @@ function readCourses(text) {
   }
   return [...seen.values()];
 }
-const sum = l => l.reduce((n, c) => n + (c.units || 0), 0);
+const sum = l => l.reduce((n, c) => n + Math.max(0, c.units || 0), 0);
 // The total printed on the transcript, if it fits the courses found
 function readTotal(text, courses) {
   const n = [...text.replace(/\s+/g, ' ').matchAll(/total (?:number of )?(?:credit |course )?(?:units?|credits?|hours?|load|ects)(?: \w+){0,2}[^0-9a-z]{0,8}(\d{2,3})\b/gi)].map(m => +m[1]).filter(x => x >= sum(courses) && x <= 400);

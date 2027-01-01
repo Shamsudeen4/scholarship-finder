@@ -3,7 +3,6 @@ const $ = id => document.getElementById(id), KEY = 'scholarship-finder-v1';
 const FIELDS = { computing:'Computing, data and AI', engineering:'Engineering', business:'Business and economics', health:'Medicine and health', environment:'Agriculture and environment', science:'Natural sciences', social:'Social science and policy', education:'Education', humanities:'Arts and humanities', law:'Law', other:'Something else' };
 const COUNTRIES = [...new Set(PROGRAMMES.map(s => s.country))];
 const NAMES = { ready:'You can apply', ask:'Likely, confirm first', fix:'Something missing', no:'Not eligible' };
-const ROUTES = { letter:'No IELTS needed: they accept an English proficiency letter', degree:'No IELTS needed: your degree counts', waec:'No IELTS needed: they accept WAEC or NECO English', exempt:'No IELTS needed: your country is on the exempt list', none:'No IELTS asked by the scholarship', test:'IELTS or TOEFL needed', unknown:'IELTS rule not confirmed' };
 const KEYS = { ok:'Met', ask:'Confirm', fix:'Missing', no:'Not met' };
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const opts = o => Object.entries(o).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
@@ -29,21 +28,40 @@ $('about').textContent = `${PROGRAMMES.length} programmes, list updated ${CHECKE
 
 const inputs = [...$('form').querySelectorAll('input:not([type=file]),select')], sets = [...$('form').querySelectorAll('fieldset')];
 let saved = [], tab = 'open', touched = false, page = 'home', step = 0, find = '', picked = [], courses = [], plans = {}, allSteps = false, bTab = 'todo';
-const state = () => ({ v: Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value])), saved, touched, picked, courses, plans });
-const blank = JSON.stringify(state());
+// Number fields that can be wrong. Each group is saved together: a grade means nothing without its scale.
+const between = (id, lo, hi, text, step) => () => { const e = $(id), v = +e.value; return e.validity.badInput || (e.value !== '' && !(v >= lo && v <= hi && (!step || v / step % 1 === 0))) ? text : ''; };
+const LIMITS = [
+  [['grade', 'scale', 'best', 'pass'], () => $('grade').validity.badInput ? gradeProblem(NaN, +$('best').value, +$('pass').value) : $('grade').value === '' && $('scale').value ? '' : gradeProblem($('grade').value === '' ? +$('pass').value : +$('grade').value, ...['best', 'pass'].map(k => $(k).value === '' ? NaN : +$(k).value)), 1],
+  [['units'], between('units', 10, 600, 'Total credit units must be between 10 and 600.'), 1],
+  [['age'], between('age', 15, 99, 'Enter an age between 15 and 99.', 1), 2],
+  [['years'], between('years', 0, 60, 'Enter 0 or more years, up to 60.'), 2],
+  [['ielts'], between('ielts', 0, 9, 'IELTS scores go from 0 to 9, in steps of 0.5.', .5), 3],
+  [['toefl'], between('toefl', 0, 120, 'TOEFL iBT scores go from 0 to 120.', 1), 3],
+  [['greS'], between('greS', 260, 340, 'GRE scores go from 260 to 340.', 1), 3]];
+for (const [[id]] of LIMITS) { const e = $(id); if (id === 'grade') { e.setAttribute('aria-describedby', 'conv'); continue; }
+  const m = document.createElement('small'); m.className = 'err'; m.id = 'err-' + id; m.hidden = true; e.after(m); e.setAttribute('aria-describedby', [e.getAttribute('aria-describedby'), m.id].filter(Boolean).join(' ')); }
+const good = {}; // The last right value of each field. A wrong one is never saved or used.
+const UNIT = 'Credit units must be between 0.5 and 60.', unitOk = v => v >= .5 && v <= 60;
+const settle = () => { for (const [ids, wrong] of LIMITS) if (!wrong()) for (const id of ids) good[id] = $(id).value; };
+const state = () => ({ v: Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : good[e.id] ?? e.value])), saved, touched, picked, courses, plans });
+settle(); const blank = JSON.stringify(state());
 const load = d => { if (!d?.v) return; const v = d.v;
   // Details saved by the first version of this form
   if (!d.picked) { d.picked = COUNTRIES.filter((c, i) => v['c-' + i]); if (COUNTRIES.every((c, i) => v['c-' + i] !== false)) d.picked = [];
     v['t-ielts'] = !!v.ielts; v['t-toefl'] = !!v.toefl; v['t-gre'] = !!v.gre; if (v.studied === 'other' && WORLD.includes(v.nat) && ![...NATIVE, ...EUROPE].includes(v.nat)) v.studied = v.nat; }
   for (const e of inputs) if (e.id in v) { e.type === 'checkbox' ? e.checked = v[e.id] : e.value = v[e.id]; if (e.matches('select') && e.selectedIndex < 0) e.value = ''; }
-  saved = d.saved || []; touched = d.touched; picked = (d.picked || []).filter(c => COUNTRIES.includes(c)); courses = d.courses || []; plans = d.plans || {}; };
+  saved = d.saved || []; touched = d.touched; picked = (d.picked || []).filter(c => COUNTRIES.includes(c)); courses = d.courses || []; plans = d.plans || {};
+  // Wrong numbers saved before these checks existed are emptied, not used
+  for (const [ids, wrong] of LIMITS) if (wrong()) { $(ids[0]).value = ''; if (wrong()) { $('scale').value = '4,2'; $('best').value = 4; $('pass').value = 2; } }
+  for (const c of courses) if (!unitOk(c.units)) c.units = null;
+  settle(); };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(state())); } catch {} };
 try { load(JSON.parse(localStorage.getItem(KEY))); } catch {}
 
 let online = false, user = null, timer;
-const num = id => $(id).value === '' ? NaN : +$(id).value;
+const num = id => { const v = good[id] ?? $(id).value; return v === '' ? NaN : +v; };
 const profile = () => ({ nat: $('nat').value, age: num('age') || 0, level: $('level').value, field: $('field').value, grade: num('grade'), best: num('best'), pass: num('pass'),
-  studied: NATIVE.includes($('studied').value) ? 'native' : EUROPE.includes($('studied').value) ? 'europe' : 'other', taught: !!$('taught').value, years: num('years') || 0, ielts: $('t-ielts').checked && num('ielts') || 0, toefl: $('t-toefl').checked && num('toefl') || 0, gre: $('t-gre').checked,
+  studied: NATIVE.includes($('studied').value) ? 'native' : EUROPE.includes($('studied').value) ? 'europe' : 'other', studiedIn: $('studied').value, taught: !!$('taught').value, years: num('years') || 0, ielts: $('t-ielts').checked && num('ielts') || 0, toefl: $('t-toefl').checked && num('toefl') || 0, gre: $('t-gre').checked,
   ects: $('level').value === 'bachelor' || !courses.length ? null : toEcts(courses, num('span'), num('units')),
   docs: Object.fromEntries(Object.keys(DOCS).map(k => [k, $('d-' + k).checked])), countries: picked.length ? [...picked, 'Worldwide'] : COUNTRIES });
 
@@ -90,23 +108,24 @@ function planHtml(x, plan) {
 ${plan.short ? '<p class="warn small">Time is short for a test. Ask if you can send your score later.</p>' : ''}<ul class="steplist">${plan.steps.map(t => stepHtml(t, id, 'card')).join('')}</ul>${x.s.deadline ? '<p class="soft small">The dates are our suggestion. Only the deadline is fixed.</p>' : '<p class="soft small">There is no closing date yet, so start with the first step.</p>'}</details>`;
 }
 function card(x, plan) {
-  const { s, days, status, checks, route } = x;
+  const { s, days, status, checks } = x;
   const open = checks.filter(c => c.state !== 'ok').sort((a, b) => 'no fix ask'.indexOf(a.state) - 'no fix ask'.indexOf(b.state)), ok = checks.filter(c => c.state === 'ok');
   const wait = s.opens ? daysLeft(s.opens) : 0, on = saved.includes(s.id), n = k => open.filter(c => c.state === k).length;
   const sum = [n('no') && `${n('no')} not met`, n('fix') && `${n('fix')} missing`, n('ask') && `${n('ask')} to confirm`, `${ok.length} met`].filter(Boolean).join(', ');
   const canApply = ['ready', 'ask'].includes(status) && !s.later && wait <= 0 && !(days < 0);
   const why = open.find(c => c.state === (status === 'no' ? 'no' : 'fix'));
-  return `<article id="p-${s.id}">${flagOf(s)}<div><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${ROUTES[route]}</p>${why ? `<p class="why ${why.state}">${esc(why.text)}</p>` : ''}${strip(checks)}</div>
+  return `<article id="p-${s.id}">${flagOf(s)}<div><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${esc(x.english)}</p>${why ? `<p class="why ${why.state}">${esc(why.text)}</p>` : ''}${strip(checks)}</div>
 <div class="when">${days === null ? `<b class="${s.later ? '' : 'live'}">${s.later ? 'Opens later' : 'Open now'}</b>` : `${days > 0 ? `<p class="num ${urge(days)}">${days}</p>` : ''}<span class="${urge(days)}">${left(days)}</span><span>${day(s.deadline)}</span>`}</div>
 <div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button>${s.later || wait > 0 ? '' : `<button type="button" data-apply="${s.id}" aria-label="I applied: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>I applied</button>`}<a class="${canApply ? 'btn' : ''}" href="${esc(s.url)}" target="_blank" rel="noopener">${canApply ? 'Apply on official site' : 'Official page'}</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink({ s, days }))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}</div>
-${page === 'bookmarks' ? planHtml(x, plan) : ''}<details data-id="${s.id}" ${opened.has(s.id) ? 'open' : ''}><summary>Rules: ${sum}</summary><ul>${[...open, ...ok].map(item).join('')}</ul><p class="soft small">${esc([wait > 0 ? `Opens ${day(s.opens)}.` : '', s.later, s.dateNote, ...(s.notes || []), s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' '))}</p></details></article>`;
+${page === 'bookmarks' ? planHtml(x, plan) : ''}<details data-id="${s.id}" ${opened.has(s.id) ? 'open' : ''}><summary>Rules: ${sum}</summary><ul>${[...open, ...ok].map(item).join('')}</ul><p class="soft small">${esc([wait > 0 ? `Opens ${day(s.opens)}.` : '', s.later, s.dateNote, ...(s.notes || []), s.source ? '' : s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' '))}</p>${s.source ? `<p class="soft small">Rules read on ${day(s.checked)} on the official site: ${[s.source].flat().map((u, i, l) => `<a href="${esc(u)}" target="_blank" rel="noopener">${l.length > 1 ? 'page ' + (i + 1) : 'see the page'}</a>`).join(', ')}.</p>` : ''}</details></article>`;
 }
 
 function draw() {
-  const p = profile(), g = germanGrade(p.grade, p.best, p.pass);
+  settle(); const p = profile();
   $('sample').hidden = $('example').hidden = touched;
-  $('conv').textContent = g !== null ? '' : $('grade').value === '' ? 'Enter your grade.' : [p.best, p.pass].every(Number.isFinite) ? `Enter a grade between ${Math.min(p.best, p.pass)} and ${Math.max(p.best, p.pass)}.` : 'Enter the best possible grade and the lowest pass.';
-  $('conv').hidden = g !== null; for (const e of document.querySelectorAll('.own')) e.hidden = !!$('scale').value;
+  for (const [[id], wrong] of LIMITS) { const t = wrong(), m = id === 'grade' ? $('conv') : $('err-' + id), say = t || (id === 'grade' && $('grade').value === '' ? 'No grade yet? Leave it empty, and we ask you to confirm each grade rule.' : '');
+    if (m.textContent !== say) m.textContent = say; m.hidden = !say; m.classList.toggle('soft', !t); m.classList.toggle('warn', !!t); t ? $(id).setAttribute('aria-invalid', 'true') : $(id).removeAttribute('aria-invalid'); }
+  for (const e of document.querySelectorAll('.own')) e.hidden = !!$('scale').value;
   for (const [k, id] of [['ielts', 'ielts'], ['toefl', 'toefl'], ['gre', 'greS']]) $(id).parentNode.hidden = !$('t-' + k).checked;
   subjects(); where2go();
   $('d-waec').parentNode.hidden = !WA.includes(p.nat);
@@ -124,11 +143,11 @@ function draw() {
   $('region').value = regions.includes(r0) ? r0 : '';
   const q = $('q').value.trim().toLowerCase();
   all = all.filter(x => (!$('region').value || x.s.region === $('region').value) && (!$('fund').value || x.s.funded) && (!$('noielts').value || x.noIelts) && (x.s.name + x.s.uni + x.s.country + x.s.region).toLowerCase().includes(q));
-  const later = all.filter(x => x.later); all = all.filter(x => !x.later);
+  const later = all.filter(x => x.later); all = all.filter(x => !x.later).sort((a, b) => (a.status !== 'ready') - (b.status !== 'ready'));
   const n = k => count(all, k), good = n('ready') + n('ask');
-  $('head').textContent = good ? `${n('ready')} ready, ${n('ask')} likely` : 'No matches yet';
+  $('head').textContent = n('ready') ? `${n('ready')} ready to apply${n('ask') ? `, ${n('ask')} possible` : ''}` : n('ask') ? `${n('ask')} possible ${n('ask') === 1 ? 'match' : 'matches'}` : 'No matches yet';
   if (q && !good && all.length + later.length) $('head').textContent = 'Search results';
-  $('sub').textContent = q && !good && all.length + later.length ? 'Found, but not one you can apply to yet. See why below.' : good ? `You meet every rule we found for ${n('ready')}. ${n('ask')} more ${n('ask') === 1 ? 'looks' : 'look'} possible, with details to confirm.` : 'Try more places or clear a filter.';
+  $('sub').textContent = q && !good && all.length + later.length ? 'Found, but not one you can apply to yet. See why below.' : n('ready') ? `You meet every rule we found for ${n('ready')}, shown first.${n('ask') ? ` ${n('ask')} more ${n('ask') === 1 ? 'looks' : 'look'} possible, with details to confirm.` : ''}` : n('ask') ? 'Nothing rules you out. Next step: open “Rules” on the first one, then confirm the points marked “Confirm” on its official page.' : 'Try more places or clear a filter.';
   const T = { open: ['Can apply or likely', good], fix: [NAMES.fix, n('fix')], later: ['Opens later', later.length], no: [NAMES.no, n('no')] };
   // A search opens the tab that holds its results
   if (q && !find && !T[tab][1]) tab = Object.keys(T).find(k => T[k][1]) || tab;
@@ -211,7 +230,17 @@ function go(to, keep) {
   for (const id of PAGES) $(id).hidden = id !== page;
   document.querySelectorAll('nav a').forEach(a => a.hash === '#' + page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (!keep) try { history.pushState(null, '', '#' + page); } catch {}
-  find = ''; if (page !== 'bookmarks') bTab = 'todo'; $('xlsxMsg').textContent = ''; toast(''); draw(); scrollTo(0, 0);
+  // A wrong number left behind goes back to the last right one, so what is shown is what is used
+  const wrong = page === 'profile' ? [] : LIMITS.filter(([, w]) => w()); for (const [ids] of wrong) for (const id of ids) $(id).value = good[id] ?? '';
+  find = ''; if (page !== 'bookmarks') bTab = 'todo'; $('xlsxMsg').textContent = ''; toast(wrong.length ? `<span>${esc(wrong[0][0][0] === 'grade' ? 'Your new grade' : 'One of your numbers')} was not saved, because it was out of range.</span>` : ''); draw(); scrollTo(0, 0);
+}
+// The first wrong number on a step, with the keyboard placed on it
+function stuck(n) {
+  const row = n === 1 && [...$('rows').querySelectorAll('[aria-invalid]')][0], hit = LIMITS.find(([, wrong, at]) => at === n && wrong()), e = hit ? $(hit[0][0]) : row;
+  if (!e) return false; if (e === row) $('listBox').open = true;
+  // With your own scale, the wrong part can be the best grade or the lowest pass
+  const at = hit?.[0][0] === 'grade' && !$('scale').value && $('grade').value !== '' ? ['best', 'pass'].map($).find(x => x.value === '') || e : e;
+  at.focus(); at.scrollIntoView({ block: 'center' }); return true;
 }
 const focusPage = () => $(page).querySelector('div:not([hidden]) > h1, h1')?.focus({ preventScroll: true });
 function toStep(n) {
@@ -238,7 +267,7 @@ $('places').addEventListener('change', e => { e.stopPropagation(); const d = e.t
   picked = on ? [...new Set([...picked, ...l])] : picked.filter(c => !l.includes(c)); change(); });
 
 // Courses from the transcript, counted per subject area
-const rowHtml = (c, i) => `<div class="course"><input data-i="${i}" data-k="title" value="${esc(c.title)}" aria-label="Course name" placeholder="Course name"><select data-i="${i}" data-k="subject" aria-label="Subject of ${esc(c.title || 'this course')}">${Object.entries(SUBJECTS).map(([k, [n]]) => `<option value="${k}" ${k === c.subject ? 'selected' : ''}>${n}</option>`).join('')}</select><input data-i="${i}" data-k="units" type="number" inputmode="decimal" min="0" max="60" step="0.5" value="${c.units ?? ''}" aria-label="Credit units of ${esc(c.title || 'this course')}" placeholder="Units"><button type="button" data-drop="${i}" aria-label="Remove ${esc(c.title || 'this course')}">×</button></div>`;
+const rowHtml = (c, i) => `<div class="course"><input data-i="${i}" data-k="title" value="${esc(c.title)}" aria-label="Course name" placeholder="Course name"><select data-i="${i}" data-k="subject" aria-label="Subject of ${esc(c.title || 'this course')}">${Object.entries(SUBJECTS).map(([k, [n]]) => `<option value="${k}" ${k === c.subject ? 'selected' : ''}>${n}</option>`).join('')}</select><input data-i="${i}" data-k="units" type="number" inputmode="decimal" min="0.5" max="60" step="0.5" value="${c.units ?? ''}" aria-label="Credit units of ${esc(c.title || 'this course')}" placeholder="Units"><button type="button" data-drop="${i}" aria-label="Remove ${esc(c.title || 'this course')}">×</button><small class="err warn" role="alert" hidden>${UNIT}</small></div>`;
 const listCourses = () => $('rows').innerHTML = courses.map(rowHtml).join('');
 function subjects() {
   $('courses').hidden = !courses.length; $('addFirst').hidden = !!courses.length; if (!courses.length) return;
@@ -250,7 +279,8 @@ function subjects() {
 const addCourse = () => { courses.push({ code: '', title: '', units: null, subject: 'other' }); listCourses(); $('listBox').open = true; change(); $('rows').lastElementChild.querySelector('input').focus(); };
 $('addFirst').onclick = $('addRow').onclick = addCourse;
 $('clearRows').onclick = () => { courses = []; $('units').value = ''; listCourses(); change(); $('scan').textContent = 'Your courses were removed.'; $('file').focus(); };
-$('rows').addEventListener('input', e => { e.stopPropagation(); const { i, k } = e.target.dataset, c = courses[i], v = e.target.value; c[k] = k === 'units' ? +v || null : v;
+$('rows').addEventListener('input', e => { e.stopPropagation(); const { i, k } = e.target.dataset, c = courses[i], v = e.target.value; c[k] = k === 'units' ? unitOk(+v) ? +v : null : v;
+  if (k === 'units') { const bad = e.target.validity.badInput || (v !== '' && !unitOk(+v)); bad ? e.target.setAttribute('aria-invalid', 'true') : e.target.removeAttribute('aria-invalid'); e.target.parentNode.querySelector('.err').hidden = !bad; }
   // Typing a name picks the subject, until the student picks one
   if (k === 'subject') c.set = true; if (k === 'title' && !c.set) { c.subject = subjectOf(v, c.code); e.target.nextElementSibling.value = c.subject; } change(); });
 $('rows').addEventListener('click', e => { const i = e.target.dataset.drop; if (i === undefined) return; courses.splice(i, 1); listCourses(); change(); ($('rows').children[Math.min(i, courses.length - 1)]?.querySelector('button') || $('addFirst')).focus(); });
@@ -259,7 +289,7 @@ $('form').addEventListener('input', e => { if (e.target.id === 'file') return;
   if (e.target.id === 'scale' && $('scale').value) [$('best').value, $('pass').value] = $('scale').value.split(',');
   if (/^t-/.test(e.target.id) && e.target.checked) { change(); return $({ 't-ielts': 'ielts', 't-toefl': 'toefl', 't-gre': 'greS' }[e.target.id]).focus(); }
   change(); });
-$('form').addEventListener('submit', e => { e.preventDefault(); if (step === 3) { go('matches'); focusPage(); } else { toStep(step + 1); scrollTo(0, 0); $('steps').children[step].focus({ preventScroll: true }); } });
+$('form').addEventListener('submit', e => { e.preventDefault(); if (stuck(step)) return; if (step === 3) { go('matches'); focusPage(); } else { toStep(step + 1); scrollTo(0, 0); $('steps').children[step].focus({ preventScroll: true }); } });
 $('back').onclick = () => { toStep(step - 1); $('steps').children[step].focus({ preventScroll: true }); };
 $('none').onclick = () => { picked = []; change(); $('places').querySelector('button').focus(); };
 $('place').onchange = () => { const v = $('place').value; if (v !== 'own') pick(v === 'all' ? [] : CONTINENTS[v]); };
@@ -280,7 +310,7 @@ document.addEventListener('click', e => {
   else if (d.place) { openPlace = openPlace === d.place ? '' : d.place; where2go(); }
   else if (d.tab) { tab = d.tab; draw(); $('tab-' + tab).focus(); }
   else if (d.save) { const id = d.save; saved = saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id]; planned(); store(); push(); draw(); document.querySelector(`[data-save="${id}"]`)?.focus({ preventScroll: true }); }
-  else if (d.step) { toStep(+d.step); $('steps').children[step].focus({ preventScroll: true }); }
+  else if (d.step) { if (+d.step > step && stuck(step)) return; toStep(+d.step); $('steps').children[step].focus({ preventScroll: true }); }
   else if (d.to) $(d.to)?.scrollIntoView({ block: 'start' });
   else if (d.find) { opened.add(d.find); go('matches'); find = d.find; draw(); focusPage(); }
   else if (!e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); go(t.hash.slice(1)); focusPage(); }

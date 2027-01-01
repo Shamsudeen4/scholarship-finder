@@ -117,7 +117,7 @@
 <div id="wiOut"></div></div></section>
 
 <section class="page" id="bookmarks" hidden><div>
-<div class="top2"><div><h1 tabindex="-1" id="bHead"></h1><p class="soft" id="bSub"></p></div><button type="button" class="btn line" id="xlsx" hidden><svg aria-hidden="true"><use href="#i-down"/></svg>Download Excel tracker</button></div><p class="note" id="xlsxMsg" role="status"></p>
+<div class="top2"><div><h1 tabindex="-1" id="bHead"></h1><p class="soft" id="bSub"></p></div><div class="row"><button type="button" class="btn line" id="cmpB" hidden>Compare</button><button type="button" class="btn line" id="xlsx" hidden><svg aria-hidden="true"><use href="#i-down"/></svg>Download Excel tracker</button></div></div><p class="note" id="xlsxMsg" role="status"></p>
 <div class="tabs" id="bTabs" hidden></div>
 <div id="todoPart">
 <div class="soon" id="soon" role="status" hidden></div>
@@ -141,6 +141,11 @@
 <p class="soft small">We store your email, a scrambled form of your password that we cannot read, your bookmarks, plans and what you enter in My details, such as your grade, nationality and course list. Your transcript file is never uploaded. You can delete everything at any time.</p></div>
 <aside class="dark"><div><h2>What your account does</h2><ul><li>Emails you 1 week before, 3 days before and on the last day</li><li>Keeps your bookmarks, details and plans on every phone and laptop</li><li>Opens anywhere with your email and password</li></ul></div></aside></div></section>
 </main>
+<dialog id="cmp" class="wide" aria-labelledby="cH"><div class="lhead"><div><h2 id="cH">Compare</h2><p class="soft">Pick two or three of your bookmarks.</p></div><button type="button" class="x" data-close="cmp" aria-label="Close">×</button></div>
+<div class="cpick" id="cPick"></div><div class="cscroll" id="cOut" tabindex="0" role="region" aria-label="Comparison"></div>
+<p class="soft small">Costs are your own numbers, in one currency of your choice. We do not guess fees or living costs: find them on the official page and your embassy’s site. Leave out what the scholarship pays.</p></dialog>
+<dialog id="report" aria-labelledby="rH"><div class="lhead"><div><h2 id="rH">Report a mistake</h2><p class="soft" id="rFor"></p></div><button type="button" class="x" data-close="report" aria-label="Close">×</button></div>
+<form id="rForm" class="lform"><label class="f">What is wrong?<textarea id="rText" rows="4" maxlength="500" required placeholder="For example: the deadline on the official page is 20 March."></textarea></label><p class="soft small">We receive only what you write here and the name of the scholarship. Please do not add personal details.</p><button type="submit" class="btn" id="rGo">Send report</button></form><p class="note" id="rMsg" role="status"></p></dialog>
 <dialog id="letter" aria-labelledby="lH"><div class="lhead"><div><h2 id="lH">Plan my motivation letter</h2><p class="soft" id="lFor"></p></div><button type="button" class="x" id="lX" aria-label="Close">×</button></div>
 <p class="soft">This makes an outline from your details and this scholarship’s rules. You write the letter in your own words. We only use what you tell us, and mark what is missing as <b>[add your example]</b>.</p>
 <div class="lform"><label class="f">Why this course or school? (optional)<textarea id="lWhy" rows="2" maxlength="600"></textarea></label><label class="f">One thing you did that you are proud of (optional)<textarea id="lDid" rows="2" maxlength="600"></textarea></label><label class="f">What do you want to do after? (optional)<textarea id="lGoal" rows="2" maxlength="600"></textarea></label></div>

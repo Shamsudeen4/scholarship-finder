@@ -85,7 +85,7 @@ const applied = id => saved.includes(id) && !!plans[id]?.done.includes('send');
 function setApplied(id, on) {
   const o = plans[id] ||= { from: TODAY(), done: [] }, rest = o.done.filter(k => k !== 'send');
   if (on) { if (!saved.includes(id)) saved = [...saved, id]; plans[id] = { ...o, done: [...rest, 'send'], applied: TODAY(), result: 'waiting' }; }
-  else plans[id] = { from: o.from, done: rest };
+  else plans[id] = { from: o.from, done: rest, ...(o.costs && { costs: o.costs }) };
   store(); push(); draw();
 }
 let toastT;
@@ -128,7 +128,7 @@ function card(x, plan) {
   return `<article id="p-${s.id}">${flagOf(s)}<div><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${esc(x.english)}</p>${why ? `<p class="why ${why.state}">${esc(why.text)}</p>` : ''}${strip(checks)}${many ? datesHtml(x) : ''}</div>
 <div class="when">${days === null ? `<b class="${s.later ? '' : 'live'}">${s.later ? 'Opens later' : 'Open now'}</b>` : `${days > 0 ? `<p class="num ${urge(days)}">${days}</p>` : ''}<span class="${urge(days)}">${left(days)}</span><span>${day(s.deadline)}</span>${many ? `<small>${esc(s.part.name)}</small>` : ''}`}</div>
 <div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button>${s.later || wait > 0 ? '' : mid ? `<button type="button" data-part="${s.id}" data-key="s${s.step}" aria-label="Step ${s.step + 1} done: ${esc(s.part.name)}, ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>Step ${s.step + 1} done</button>` : `<button type="button" data-apply="${s.id}" aria-label="I applied: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>I applied</button>`}<a class="${canApply ? 'btn' : ''}" href="${esc(s.url)}" target="_blank" rel="noopener">${canApply ? 'Apply on official site' : 'Official page'}</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink(x))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}${page === 'bookmarks' || find ? `<button type="button" data-letter="${s.id}" aria-label="Plan my letter: ${esc(s.name)}">Plan my letter</button>` : ''}</div>
-${page === 'bookmarks' ? planHtml(x, plan) : ''}<details data-id="${s.id}" ${opened.has(s.id) ? 'open' : ''}><summary>Rules: ${sum}</summary><ul>${[...open, ...ok].map(item).join('')}</ul><p class="soft small">${esc([wait > 0 ? `Opens ${day(s.opens)}.` : '', s.later, s.dateNote, ...(s.notes || []), s.source ? '' : s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' '))}</p>${s.source ? `<p class="soft small">Rules read on ${day(s.checked)} on the official site: ${[s.source].flat().map((u, i, l) => `<a href="${esc(u)}" target="_blank" rel="noopener">${l.length > 1 ? 'page ' + (i + 1) : 'see the page'}</a>`).join(', ')}.</p>` : ''}</details></article>`;
+${page === 'bookmarks' ? planHtml(x, plan) : ''}<details data-id="${s.id}" ${opened.has(s.id) ? 'open' : ''}><summary>Rules: ${sum}</summary><ul>${[...open, ...ok].map(item).join('')}</ul><p class="soft small">${esc([wait > 0 ? `Opens ${day(s.opens)}.` : '', s.later, s.dateNote, ...(s.notes || []), s.source ? '' : s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' '))}</p>${s.source ? `<p class="soft small">Rules read on ${day(s.checked)} on the official site: ${[s.source].flat().map((u, i, l) => `<a href="${esc(u)}" target="_blank" rel="noopener">${l.length > 1 ? 'page ' + (i + 1) : 'see the page'}</a>`).join(', ')}.</p>` : ''}<p class="soft small checked">${s.source ? `Last checked ${day(s.checked)}.` : `Rules not yet read one by one on the official page. List updated ${CHECKED}.`} <button type="button" class="link" data-report="${s.id}">Report a mistake</button></p></details></article>`;
 }
 
 function draw() {
@@ -181,7 +181,7 @@ function draw() {
   $('navCount').hidden = !marks.length; $('navCount').textContent = marks.length;
   $('bHead').textContent = ap ? gone.length ? `${gone.length} ${gone.length === 1 ? 'application' : 'applications'} sent` : 'Applied' : marks.length ? `${marks.length} ${marks.length === 1 ? 'bookmark' : 'bookmarks'}` : 'My bookmarks';
   $('bTabs').hidden = !every.length; $('bTabs').innerHTML = [['todo', 'To apply', marks.length], ['applied', 'Applied', gone.length]].map(([k, t, c]) => `<button type="button" id="b-${k}" data-btab="${k}" aria-pressed="${k === bTab}">${t} <span>${c}</span></button>`).join('');
-  $('xlsx').hidden = !every.length; $('todoPart').hidden = ap;
+  $('xlsx').hidden = !every.length; $('cmpB').hidden = ap || marks.length < 2; $('todoPart').hidden = ap;
   const tally = Object.entries(RESULTS).map(([k, t]) => [gone.filter(x => (plans[x.s.id].result || 'waiting') === k).length, t.toLowerCase()]).filter(([c]) => c).map(([c, t]) => `${c} ${t}`).join(', ');
   $('bSub').textContent = ap ? tally ? tally[0].toUpperCase() + tally.slice(1) + '.' : 'Scholarships you have applied to are kept here.' : dated.length ? `Next deadline: ${dated[0].s.name}, ${dated[0].days === 0 ? 'today' : dated[0].days === 1 ? 'tomorrow' : `in ${dated[0].days} days`}.` : 'Keep the scholarships you like here, nearest deadline first.';
   $('soon').hidden = !soon.length;
@@ -358,9 +358,10 @@ $('filtB').onclick = () => $('filtB').setAttribute('aria-expanded', $('filt').cl
 $('q').addEventListener('input', () => { if (page !== 'matches') go('matches'); find = ''; draw(); });
 document.addEventListener('toggle', e => { const id = e.target.dataset?.id; if (id) e.target.open ? opened.add(id) : opened.delete(id); }, true);
 document.addEventListener('click', e => {
-  const t = e.target.closest('a[href^="#"],[data-go],[data-tab],[data-save],[data-step],[data-to],[data-find],[data-place],[data-plan-of],[data-scores],[data-letter],[data-apply],[data-part],[data-unapply],[data-undo],[data-applied],[data-btab]'); if (!t) return;
+  const t = e.target.closest('a[href^="#"],[data-go],[data-tab],[data-save],[data-step],[data-to],[data-find],[data-place],[data-plan-of],[data-scores],[data-letter],[data-report],[data-apply],[data-part],[data-unapply],[data-undo],[data-applied],[data-btab]'); if (!t) return;
   const d = t.dataset;
   if (d.letter) openLetter(d.letter);
+  else if (d.report) { const s = PROGRAMMES.find(x => x.id === d.report); $('report').dataset.id = s.id; $('rFor').textContent = `${s.name}, ${s.uni}`; $('rText').value = ''; $('rMsg').textContent = ''; $('rForm').hidden = false; $('report').showModal(); $('rText').focus(); }
   else if (d.apply) iApplied(d.apply);
   else if (d.part) partDone(d.part, d.key, !d.off);
   else if (d.unapply) { setApplied(d.unapply, false); toast('<span>Moved back to To apply.</span>'); $('bHead').focus({ preventScroll: true }); }
@@ -459,7 +460,7 @@ $('pwForm').addEventListener('submit', async e => { e.preventDefault(); $('pwGo'
   try { user = (await api('POST', 'password', { password: $('pwNew').value, current: $('pwOld').value })).user; $('pwForm').reset(); for (const id of ['pwOld', 'pwNew']) $(id).type = 'password'; $('pwBox').open = false; note('Your password is saved. You can now sign in anywhere with your email and password. Other devices were signed out.'); } catch (x) { note(x.message); lost(x); }
   $('pwGo').disabled = false; draw(); });
 $('mailOn').onchange = async () => { try { user = (await api('PUT', 'account', { remind: $('mailOn').checked })).user; note(user.remind ? 'Email reminders are on.' : 'Email reminders are off.'); } catch (x) { note(x.message); lost(x); } draw(); };
-$('signOut').onclick = async () => { try { if (unsent()) { await save(); if (unsent()) throw new Error('Your last changes are not saved yet, so you are still signed in. Check your internet and try again.'); } await api('POST', 'account'); user = null; flag(false); write('-owner'); write('-other'); show(JSON.parse(blank)); store(); note('Signed out. Your bookmarks, details and plans are safe in your account, and removed from this device.'); } catch (x) { note(x.message); } draw(); };
+$('signOut').onclick = async () => { try { if (unsent()) { await save(); if (unsent()) throw new Error('Your last changes are not saved yet, so you are still signed in. Check your internet and try again.'); } await api('POST', 'account'); user = null; flag(false); write('-owner'); write('-other'); show(JSON.parse(blank)); store(); for (const k of ['lWhy', 'lDid', 'lGoal']) $(k).value = ''; note('Signed out. Your bookmarks, details and plans are safe in your account, and removed from this device.'); } catch (x) { note(x.message); } draw(); };
 let sure = false;
 $('wipe').onclick = async () => { if (!sure) { sure = true; $('wipe').textContent = 'Yes, delete it'; return note('This deletes your email, bookmarks, details and plans from our server. Tap again to confirm.'); }
   try { clearTimeout(timer); timer = null; await api('DELETE', 'account'); user = null; flag(false); write('-owner'); write('-other'); note('Your account is deleted. What is on this device stays here.'); } catch (x) { note(x.message); }
@@ -485,6 +486,28 @@ $('ics').onclick = async () => {
   } catch { say('The file was not saved. Try again, or use the Google Calendar links below.'); }
 };
 
+$('rForm').addEventListener('submit', async e => { e.preventDefault(); $('rGo').disabled = true; $('rMsg').textContent = 'Sending…';
+  try { await api('POST', 'report', { id: $('report').dataset.id, text: $('rText').value }); $('rForm').hidden = true; $('rMsg').textContent = 'Thank you. We will check it on the official page.'; } catch (x) { $('rMsg').textContent = x.message; }
+  $('rGo').disabled = false; });
+
+// Compare two or three bookmarks side by side, with the student's own costs
+const COSTS = { fee: 'Application fee', test: 'Language tests', visa: 'Visa', travel: 'Travel', living: 'Living costs a month that are not covered', months: 'Months' };
+let picks = [];
+const total = c => ['fee', 'test', 'visa', 'travel'].reduce((n, k) => n + (c[k] || 0), 0) + (c.living || 0) * (c.months || 0);
+const sumText = c => !Object.keys(c).length ? 'Add your costs' : c.living && !c.months ? `${total(c).toLocaleString('en')} plus living costs: add the months` : total(c).toLocaleString('en');
+function drawCompare() {
+  const p = profile(), all = bookmarks(PROGRAMMES, saved.filter(id => !applied(id)), p).map(x => fit(x, p)); picks = picks.filter(id => !id || all.some(x => x.s.id === id));
+  $('cPick').innerHTML = [0, 1, 2].map(i => `<label class="f">${['First', 'Second', 'Third (optional)'][i]}<select data-pick="${i}">${i === 2 ? '<option value="">None</option>' : ''}${all.filter(x => x.s.id === picks[i] || !picks.includes(x.s.id)).map(x => `<option value="${x.s.id}" ${x.s.id === picks[i] ? 'selected' : ''}>${esc(x.s.name)}, ${esc(x.s.uni)}</option>`).join('')}</select></label>`).join('');
+  const l = picks.filter(Boolean).map(id => all.find(x => x.s.id === id)), ul = (a, none) => a.length ? `<ul>${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : `<span class="soft">${none}</span>`, of = (x, ...k) => x.checks.filter(c => k.includes(c.state)).map(c => c.text);
+  const row = (t, f) => `<tr><th scope="row">${t}</th>${l.map(x => `<td>${f(x)}</td>`).join('')}</tr>`, costs = x => plans[x.s.id]?.costs || {};
+  $('cOut').innerHTML = `<table><thead><tr><td></td>${l.map(x => `<th scope="col">${esc(x.s.name)}<small>${esc(where(x.s))}</small></th>`).join('')}</tr></thead><tbody>${row('Where you stand', x => `<span class="tag ${x.status}">${NAMES[x.status]}</span>`)}${row('What you get', x => esc(x.s.money))}${row('Dates', x => x.parts.length ? x.parts.map(t => `<div>${t.name ? `<b>${esc(t.name)}</b><br>` : ''}${day(t.closes)}${t.done ? ', done' : t.days < 0 ? ', closed' : t.days ? `, <span class="${urge(t.days)}">${t.days} ${left(t.days)}</span>` : ', closes today'}</div>`).join('') : esc(x.s.later || 'Open now, no closing date'))}${row('Still missing', x => ul(of(x, 'fix', 'no'), 'Nothing we know of'))}${row('To confirm', x => ul(of(x, 'ask'), 'Nothing'))}${row('English', x => esc(x.english))}</tbody>
+<tbody class="costs"><tr><th colspan="${l.length + 1}" scope="rowgroup">What you would pay yourself</th></tr>${Object.entries(COSTS).map(([k, t]) => row(t, x => `<input type="number" min="0" max="100000000" step="any" inputmode="decimal" data-cost="${k}" data-of="${x.s.id}" value="${costs(x)[k] ?? ''}" aria-label="${t}, ${esc(x.s.name)}">`)).join('')}${row('Your total', x => `<b data-sum="${x.s.id}">${sumText(costs(x))}</b>`)}</tbody></table>`;
+}
+$('cmpB').onclick = () => { const ids = bookmarks(PROGRAMMES, saved.filter(id => !applied(id)), profile()).map(x => x.s.id), keep = picks.filter(id => ids.includes(id)); picks = [...new Set([...keep, ...ids])].slice(0, Math.max(2, Math.min(3, keep.length || 3))); drawCompare(); $('cmp').showModal(); };
+$('cPick').addEventListener('change', e => { const i = e.target.dataset.pick; picks[i] = e.target.value; drawCompare(); $('cPick').querySelector(`[data-pick="${i}"]`).focus(); });
+$('cOut').addEventListener('input', e => { const { cost, of } = e.target.dataset, v = e.target.value, n = +v; if (!cost) return; const bad = e.target.validity.badInput || n < 0 || n > 1e8; bad ? e.target.setAttribute('aria-invalid', 'true') : e.target.removeAttribute('aria-invalid');
+  const o = plans[of] ||= { from: TODAY(), done: [] }, c = { ...o.costs }; if (v === '' || bad) delete c[cost]; else c[cost] = n; o.costs = c; $('cOut').querySelector(`[data-sum="${of}"]`).textContent = bad ? 'Use a number of 0 or more' : sumText(c); store(); push(); });
+
 // Motivation letter. The outline is made here on the device. The AI part only shows when the server has it switched on.
 let letterOf = null, letterNow = [], aiOn = null, fuller = false;
 const notes = () => ({ why: $('lWhy').value.trim(), did: $('lDid').value.trim(), goal: $('lGoal').value.trim() });
@@ -493,10 +516,10 @@ function showLetter(l) { letterNow = l; const t = asText(letterOf, l), n = t.spl
   $('lOut').innerHTML = l.map(x => `<section><h3>${esc(x.title)}</h3><ul>${x.points.map(p => `<li>${mark(p)}</li>`).join('')}</ul></section>`).join('');
   $('lGaps').textContent = (n ? `${n} ${n === 1 ? 'place needs' : 'places need'} your own example. ` : '') + 'Check the official page for the length and questions they want. This outline is not saved, so copy or download it.'; }
 const drawLetter = () => { fuller = false; showLetter(outline(letterOf, about())); };
-async function openLetter(id) { letterOf = PROGRAMMES.find(s => s.id === id); $('lFor').textContent = `${letterOf.name}, ${letterOf.uni}` + (touched ? '' : '. These are an example student’s details, so add yours first.'); $('lMsg').textContent = ''; $('lYes').checked = false; $('lGo').disabled = true; drawLetter(); $('lAi').hidden = !(aiOn && user); $('letter').showModal(); $('letter').scrollTop = 0;
+async function openLetter(id) { if (letterOf?.id !== id) $('lWhy').value = ''; letterOf = PROGRAMMES.find(s => s.id === id); $('lFor').textContent = `${letterOf.name}, ${letterOf.uni}` + (touched ? '' : '. These are an example student’s details, so add yours first.'); $('lMsg').textContent = ''; $('lYes').checked = false; $('lGo').disabled = true; drawLetter(); $('lAi').hidden = !(aiOn && user); $('letter').showModal(); $('letter').scrollTop = 0;
   if (online && user && aiOn === null) try { aiOn = (await api('GET', 'letter')).on; $('lAi').hidden = !(aiOn && user); } catch {} }
 for (const id of ['lWhy', 'lDid', 'lGoal']) $(id).addEventListener('input', () => { if (fuller) $('lMsg').textContent = 'This is the simple outline again, with your new words.'; drawLetter(); });
-$('lX').onclick = () => $('letter').close(); $('letter').addEventListener('click', e => { if (e.target === $('letter')) $('letter').close(); });
+$('lX').onclick = () => $('letter').close(); for (const k of ['letter', 'cmp', 'report']) $(k).addEventListener('click', e => { if (e.target === $(k) || e.target.dataset.close === k) $(k).close(); });
 $('letter').addEventListener('close', () => $(page).querySelector(`[data-letter="${letterOf.id}"]`)?.focus({ preventScroll: true }));
 $('lCopy').onclick = async () => { try { await navigator.clipboard.writeText(asText(letterOf, letterNow)); $('lMsg').textContent = 'Copied. Paste it into your document and fill in the gaps.'; } catch { $('lMsg').textContent = 'Copying did not work here. Use Download instead.'; } };
 $('lSave').onclick = async () => { try { await giveFile(asText(letterOf, letterNow), `letter-outline-${letterOf.id}.txt`, 'text/plain'); $('lMsg').textContent = 'Downloaded.'; } catch { $('lMsg').textContent = 'The file was not saved. Use Copy instead.'; } };
@@ -517,7 +540,7 @@ $('file').addEventListener('change', async e => {
       if (o) { $('scale').value = o.value; [$('best').value, $('pass').value] = o.value.split(','); } if (o || (!got.best && got.grade <= num('best'))) { $('grade').value = got.grade; out.push(`We also filled in your grade: ${got.grade}.`); } }
     if (list.length || got) { $('d-transcript').checked = true; change(); }
     say(!text.trim() ? 'We could not see any text. Try a sharper photo in good light, or type your courses.' : list.length ? out.join(' ') : (got ? out.join(' ') + ' ' : '') + 'We could not find a list of courses. Try a sharper, straight photo of each page, or type your courses.');
-  } catch (x) { say(x?.name === 'PasswordException' ? 'This PDF is locked with a password. Save a copy without one, or upload photos of the pages.' : x?.message === 'type' ? 'This photo type cannot be opened here. Save it as JPG or PNG and try again.' : 'That file could not be read. Check your internet, try again, or type your courses.'); }
+  } catch (x) { say(x?.name === 'PasswordException' ? 'This PDF is locked with a password. Save a copy without one, or upload photos of the pages.' : x?.message === 'type' ? 'This kind of file cannot be read here. Save it as a PDF, JPG or PNG and try again.' : 'That file could not be read. Check your internet, try again, or type your courses.'); }
   $('file').disabled = false; e.target.value = '';
 });
 const start = d => { load(d); planned(); listCourses(); toStep(0); go(location.hash.startsWith('#login-') ? 'account' : location.hash.slice(1), true); connect(); };

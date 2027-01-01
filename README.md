@@ -67,3 +67,7 @@ Copy `.env.example` to `.env`, fill it in, then run `npm install` and `npm run d
 ## Flags
 
 The country and EU flags in `flags/` come from [flag-icons](https://github.com/lipis/flag-icons) (MIT licence, in the same folder). `africa.svg` is the African Union flag, drawn for this project from its official design.
+
+## Reports
+
+**Report a mistake** on each scholarship saves the text in the `reports` table and emails it to the site's own address (`MAIL_FROM`). Nothing about the student is added.

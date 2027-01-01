@@ -14,7 +14,7 @@
 // steps         when there are several dated steps: [{name, opens, closes, time}]. deadline must be the day the first one closes. after: true when only people who did the step before can still do it
 // deadline      null when open but the closing date is unknown. Use `later` text instead when the round is closed
 // rules.gre     'outside-europe' when needed for degrees earned outside Europe
-const CHECKED = '31 December 2026';
+const CHECKED = '1 January 2027';
 const SI = ['Armenia','Azerbaijan','Bangladesh','Belarus','Bolivia','Brazil','Colombia','Ecuador','Egypt','Ethiopia','Georgia','Guatemala','Indonesia','Iraq','Jordan','Kenya','Liberia','Malaysia','Mexico','Moldova','Morocco','Nigeria','Peru','Philippines','Rwanda','Senegal','South Africa','Tanzania','Thailand','Uganda','Ukraine','Uzbekistan','Vietnam','Zambia'];
 const AFRICA = ['Algeria','Angola','Benin','Botswana','Burkina Faso','Burundi','Cameroon','Cape Verde','Central African Republic','Chad','Comoros','Congo','Congo (DRC)','Côte d’Ivoire','Djibouti','Egypt','Equatorial Guinea','Eritrea','Eswatini','Ethiopia','Gabon','Gambia','Ghana','Guinea','Guinea-Bissau','Kenya','Lesotho','Liberia','Libya','Madagascar','Malawi','Mali','Mauritania','Mauritius','Morocco','Mozambique','Namibia','Niger','Nigeria','Rwanda','São Tomé and Príncipe','Senegal','Seychelles','Sierra Leone','Somalia','South Africa','South Sudan','Sudan','Tanzania','Togo','Tunisia','Uganda','Zambia','Zimbabwe'];
 // Every country a student can come from. NATIVE and EUROPE decide which English rules apply to a degree.

@@ -110,6 +110,11 @@ const at = (y, m, d) => new Date(Date.UTC(y, m - 1, d, 7));
     const text = JSON.stringify(sent); assert.ok(!text.includes('letter@example.com')); assert.equal(sent.messages[0].content.split('</outline>').length, 2, 'typed text cannot close the outline');
     stop = 'refusal'; const no = await ask(); assert.equal(no.s, 502); assert.ok(!/refusal/.test(no.d.error)); stop = 'end_turn';
     const many = []; for (let i = 0; i < 5; i++) many.push(await ask()); assert.equal(many.filter(x => x.s === 200).length, 3); assert.equal(many.filter(x => x.s === 429).length, 2); delete process.env.ANTHROPIC_API_KEY; }
+  // Reports go to the database and the site's own address, and are limited. Costs are kept with the plan
+  { await query('truncate users, logins, sent, sessions, tries, reports restart identity'); mails.length = 0; const say = x => call('POST', 'report', x);
+    assert.equal((await say({ id: 'nope', text: 'wrong date' })).s, 400); assert.equal((await say({ id: 'passau-cs', text: 'x' })).s, 400); const got = []; for (let i = 0; i < 6; i++) got.push((await say({ id: 'passau-cs', text: 'The date is wrong ' + i })).s); assert.deepEqual(got, [200, 200, 200, 200, 200, 429]);
+    assert.equal(mails.length, 5); assert.match(mails[0].text, /The date is wrong 0/); assert.equal((await query('select count(*)::int n from reports'))[0].n, 5);
+    const c = require('../lib/http.js').cleanDetails({ v: {}, plans: { 'passau-cs': { from: '2027-01-01', done: ['s0', 'x'], costs: { fee: 50, visa: -1, bad: 3, months: 'x' } } } }).plans['passau-cs']; assert.deepEqual(c, { from: '2027-01-01', done: ['s0'], costs: { fee: 50 } }); }
   // Several dated steps: each has its own email, and a step that is done has none
   { const L = require('../data.js').PROGRAMMES, s = L.find(x => x.id === 'passau-cs'), old = { ...s }; Object.assign(s, { deadline: '2027-01-15', steps: [{ name: 'First form', closes: '2027-01-15' }, { name: 'Second form', opens: '2027-02-08', closes: '2027-02-24', time: '14:59 CET' }] }); delete s.next;
     await query('truncate users, logins, sent, sessions, tries restart identity'); mails.length = 0; await query(`insert into users (email, unsub, saved, details) values ('s@example.com', 'u1', '["passau-cs"]', '{"plans":{"passau-cs":{"from":"2027-01-01","done":["s0"]}}}'), ('t@example.com', 'u2', '["passau-cs"]', null)`);

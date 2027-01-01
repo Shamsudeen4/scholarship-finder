@@ -138,3 +138,4 @@ dialog.wide{width:min(1060px,calc(100vw - 24px))}.cpick{display:grid;grid-templa
 .logo{min-height:44px}.soon a{display:inline-block;padding:11px 0}.soon li{padding-top:0}#todoL div>a,.steplist div>a{padding:11px 0}#todoL label,.steplist label{padding:10px 0;margin:-10px 0}
 
 .tags{display:flex;flex-wrap:wrap;gap:6px}
+@media(max-width:999px){.bell.on::after{top:8px;right:8px}}

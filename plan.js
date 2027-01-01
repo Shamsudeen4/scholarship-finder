@@ -22,7 +22,7 @@ const gap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 // x: a matched bookmark. own: {from: day the plan started, done: steps ticked for this scholarship only}
 // Returns null when there is nothing to plan: a rule is not met, or it has closed.
 function makePlan(x, p, own, today) {
-  const { s, checks, status } = x, r = s.rules, steps = [], done = own?.done || [];
+  const { s, checks, status } = x, r = s.rules, steps = [], done = doneOf(s, own?.done);
   if (status === 'no' || (x.days !== null && x.days < 0)) return null;
   const add = (key, ok, more) => steps.push({ key, title: STEP[key][1], hint: STEP[key][2], done: ok, ...more });
   const confirm = checks.filter(c => c.state === 'ask').map(c => c.text);
@@ -60,4 +60,4 @@ function nextSteps(items) {
   }
   return all.sort((a, b) => (a.by || '9').localeCompare(b.by || '9') || STEP[b.key][0] - STEP[a.key][0]);
 }
-if (typeof module !== 'undefined') { Object.assign(globalThis, (({ checkEnglish, englishNeed, refsFor, refsOf }) => ({ checkEnglish, englishNeed, refsFor, refsOf }))(require('./match.js'))); module.exports = { makePlan, nextSteps, STEP }; }
+if (typeof module !== 'undefined') { Object.assign(globalThis, (({ checkEnglish, englishNeed, refsFor, refsOf, doneOf }) => ({ checkEnglish, englishNeed, refsFor, refsOf, doneOf }))(require('./match.js'))); module.exports = { makePlan, nextSteps, STEP }; }

@@ -182,11 +182,15 @@ function finder(list, q) {
 // The round that applies today: the later one once the first has closed
 // With several dated steps, it is the first step that is not done and not past. `done` holds 's0', 's1' and so on, and 'send' for the last one.
 const stepKey = (s, i) => i === s.steps.length - 1 ? 'send' : 's' + i;
-const current = (s, now, done = []) => { if (!s.steps) return round(s, now);
+// An old “I applied” on a scholarship with two steps does not say which step was sent. Until the student tells us, only step 1 counts.
+// A last step marked `optional` is not asked about: the application is complete without it.
+const halfSent = (s, done = []) => !!s?.steps && done.includes('send') && !s.steps.at(-1).optional && s.steps.some((t, i) => stepKey(s, i) !== 'send' && !done.includes(stepKey(s, i)));
+const doneOf = (s, done = []) => halfSent(s, done) ? [...new Set([...done.filter(k => k !== 'send'), 's0'])] : done;
+const current = (s, now, done = []) => { if (!s.steps) return round(s, now); done = doneOf(s, done);
   const open = s.steps.findIndex((t, i) => !done.includes(stepKey(s, i)) && daysLeft(t.closes, now) >= 0), step = open < 0 ? s.steps.length - 1 : open, t = s.steps[step];
   return { ...s, step, part: t, opens: t.opens, deadline: t.closes, missed: s.steps.findIndex((x, i) => i < step && !done.includes(stepKey(s, i))) }; };
 // Every dated step of a scholarship with its own countdown. One with a single deadline has one step without a name.
-const parts = (s, now, done = []) => s.steps ? s.steps.map((t, i) => ({ ...t, i, key: stepKey(s, i), days: daysLeft(t.closes, now), wait: t.opens ? Math.max(0, daysLeft(t.opens, now)) : 0, done: done.includes(stepKey(s, i)) || done.includes('send') }))
+const parts = (s, now, had = [], done = doneOf(s, had)) => s.steps ? s.steps.map((t, i) => ({ ...t, i, key: stepKey(s, i), days: daysLeft(t.closes, now), wait: t.opens ? Math.max(0, daysLeft(t.opens, now)) : 0, done: done.includes(stepKey(s, i)) || done.includes('send') }))
   : s.deadline ? [{ i: 0, key: 'send', opens: s.opens, closes: s.deadline, days: daysLeft(s.deadline, now), wait: s.opens ? Math.max(0, daysLeft(s.opens, now)) : 0, done: done.includes('send') }] : [];
 const round = (s, now) => s.next && daysLeft(s.deadline, now) < 0 ? { ...s, deadline: s.next } : s;
 const withDays = (s, p, now) => { const done = p.done?.[s.id] || []; s = current(s, now, done); return { s, later: !!s.later, days: s.deadline ? daysLeft(s.deadline, now) : null, parts: parts(s, now, done), ...match(s, p) }; };
@@ -257,4 +261,4 @@ function readGrade(text) {
   if (!m) return null;
   return { grade: +m[1], best: m[2] ? 100 : m[3] ? +m[3] : null };
 }
-if (typeof module !== 'undefined') module.exports = { rulesOf, englishShort, LATER, laterText, englishFor, fundLevel, sortBy, whatIf, bestMoves, finder, checkEnglish, englishNeed, checkToefl, refsFor, refsOf, gradeProblem, germanGrade, percent, match, search, bookmarks, current, parts, reminders, calendar, googleLink, readGrade, daysLeft };
+if (typeof module !== 'undefined') module.exports = { halfSent, doneOf, rulesOf, englishShort, LATER, laterText, englishFor, fundLevel, sortBy, whatIf, bestMoves, finder, checkEnglish, englishNeed, checkToefl, refsFor, refsOf, gradeProblem, germanGrade, percent, match, search, bookmarks, current, parts, reminders, calendar, googleLink, readGrade, daysLeft };

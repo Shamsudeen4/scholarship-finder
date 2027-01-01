@@ -114,3 +114,11 @@ console.log('all passed',L.length,'entries;',m.search(L,p,now).map(x=>x.s.id+':'
   const { cleanDetails } = require('./lib/http.js'); a.ok(isExample(cleanDetails(ex))); a.equal(cleanDetails({ ...ex, sure: true }).sure, true); a.ok(!('sure' in cleanDetails({ ...ex, sure: 'x' })));
   for (const s of L) { const r = m.rulesOf(s); a.ok(r.length && r.every(x => x && !/undefined|NaN|\[object|null/.test(x)), s.id); a.ok(!/you have (it|enough|about|a )|Your grade is|Your English score|Your degree/i.test(r.filter(x => !(s.ask || []).includes(x)).join(' ')), s.id); a.ok(m.englishShort(s)); }
   a.equal(m.match(L.find(s => s.rules.work && !s.rules.nat), { ...p, years: null }).checks.find(c => /hours of work/.test(c.text)).state, 'ask'); }
+// Two-step scholarships: an old “I applied” counts as step 1 only, until the student confirms
+{ const a = require('assert'), m = require('./match.js'), { due } = require('./lib/due.js'), { PROGRAMMES, WORLD } = require('./data.js');
+  for (const s of PROGRAMMES.filter(s => s.steps)) { const last = s.steps.at(-1), n = s.steps.length, all = [...Array(n - 1).keys()].map(i => 's' + i);
+    a.equal(m.halfSent(s, ['send']), !last.optional, s.id); a.equal(m.halfSent(s, [...all, 'send']), false); a.equal(m.halfSent(s, ['s0']), false);
+    const on = new Date(`${last.closes}T00:00`), ids = d => due([s.id], on, { [s.id]: { done: d } }).map(x => x.part);
+    a.deepEqual(ids(['send']), last.optional ? [] : [last.name], s.id + ' keeps its reminder'); a.deepEqual(ids([...all, 'send']), [], s.id + ' no reminder once both are sent'); }
+  const one = PROGRAMMES.find(s => s.id === 'hbku'); a.equal(m.halfSent(one, ['send']), false); a.deepEqual(due(['hbku'], new Date('2027-02-01T00:00'), { hbku: { done: ['send'] } }), []);
+  a.ok(WORLD.includes('Yemen')); }

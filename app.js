@@ -32,6 +32,8 @@ let started = false, saved = [], tab = 'open', touched = false, page = 'home', s
 // The demo keeps the student's own details here while the example is on the page. Nothing from the demo is ever stored or sent
 let demo = false, real = null;
 const listed = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0] || '';
+// Saved answers that the form cannot show, such as a country that is not in our list. They stay saved until the student gives a new answer
+let held = {};
 // What is kept in this browser
 const read = k => { try { return JSON.parse(localStorage.getItem(KEY + k)); } catch { return null; } }, write = (k, x) => { try { x ? localStorage.setItem(KEY + k, JSON.stringify(x)) : localStorage.removeItem(KEY + k); } catch {} };
 // Whose details are on this device, so the next person who signs in here never gets them
@@ -53,8 +55,8 @@ for (const [[id]] of LIMITS) { const e = $(id); if (id === 'grade') { e.setAttri
 const good = {}; // The last right value of each field. A wrong one is never saved or used.
 const UNIT = 'Credit units must be between 0.5 and 60.', unitOk = v => v >= .5 && v <= 60;
 const settle = () => { for (const [ids, wrong] of LIMITS) if (!wrong()) for (const id of ids) good[id] = $(id).value; };
-const state = () => (settle(), { v: Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : good[e.id] ?? e.value])), saved, touched, picked, courses, plans, ...(sure && { sure }) });
-settle(); const blank = JSON.stringify(state()), EMPTY = JSON.parse(blank).v;
+const state = () => (settle(), { v: Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.id in held && e.value === EMPTY[e.id] ? held[e.id] : good[e.id] ?? e.value])), saved, touched, picked, courses, plans, ...(sure && { sure }) });
+let EMPTY = {}; settle(); const blank = JSON.stringify(state()); EMPTY = JSON.parse(blank).v;
 // What we need before we can say anything about a match. The rest can stay empty, and we then ask the student to confirm that rule
 const NEED = [['level', 'the level you are applying for', 1], ['field', 'your course area', 1], ['studied', 'where you studied', 1], ['taught', 'if your school taught in English', 1], ['nat', 'your nationality', 2]];
 const lacking = () => NEED.filter(([id]) => $(id).value === (id === 'taught' ? '-' : ''));
@@ -69,20 +71,29 @@ const load = d => { if (!d?.v) return;
   d.v = { ...EMPTY, ...v };
   if (any && !('refs' in v)) d.v.refs = v['d-referees'] ? '2' : '0';
   if (!('tscale' in v)) d.v.tscale = v.toefl ? '120' : '';
-  for (const e of inputs) { e.type === 'checkbox' ? e.checked = d.v[e.id] : e.value = d.v[e.id]; if (e.matches('select') && e.selectedIndex < 0) e.value = EMPTY[e.id]; }
+  held = {}; const hold = id => { if (d.v[id] !== EMPTY[id]) held[id] = d.v[id]; $(id).value = EMPTY[id]; };
+  for (const e of inputs) { e.type === 'checkbox' ? e.checked = d.v[e.id] : e.value = d.v[e.id]; if (e.matches('select') && e.selectedIndex < 0) hold(e.id); }
   saved = d.saved || []; touched = !!d.touched; sure = !!d.sure; picked = (d.picked || []).filter(c => COUNTRIES.includes(c)); courses = d.courses || []; plans = d.plans || {};
-  // Wrong numbers saved before these checks existed are emptied, not used
-  for (const [ids, wrong] of LIMITS) if (wrong()) { $(ids[0]).value = ''; if (wrong()) { $('scale').value = '-'; $('best').value = $('pass').value = ''; } }
-  for (const c of courses) if (!unitOk(c.units)) c.units = null;
+  // Wrong numbers saved before these checks existed are not used, but they are not cleared either
+  for (const [ids, wrong] of LIMITS) if (wrong()) { hold(ids[0]); if (wrong()) ids.slice(1).forEach(hold); }
   settle(); };
 const store = () => { if (demo) return; try { localStorage.setItem(KEY, JSON.stringify(state())); } catch {} };
 try { load(JSON.parse(localStorage.getItem(KEY))); } catch {}
 
+const filled = d => !!d?.v && (d.courses?.length > 0 || inputs.some(e => e.id !== 'span' && (d.v[e.id] ?? EMPTY[e.id]) !== EMPTY[e.id]));
+// Puts `top` over `under`. An empty answer never replaces a filled one. A grade or score moves together with its scale
+function over(top, under) {
+  const v = { ...EMPTY, ...under.v }, has = k => (top.v[k] ?? EMPTY[k]) !== EMPTY[k], sets = [['grade', 'scale', 'best', 'pass'], ['toefl', 'tscale']];
+  for (const e of inputs) if (has(e.id) && !sets.some(s => s.includes(e.id))) v[e.id] = top.v[e.id];
+  for (const s of sets) if (has(s[0]) || v[s[0]] === EMPTY[s[0]]) for (const k of s) if (has(k)) v[k] = top.v[k];
+  return { ...under, ...top, v, courses: top.courses?.length ? top.courses : under.courses || [], picked: top.picked?.length ? top.picked : under.picked || [] };
+}
+const sound = () => courses.map(c => unitOk(c.units) ? c : { ...c, units: null });
 let online = false, user = null, timer;
 const num = id => { const v = good[id] ?? $(id).value; return v === '' ? NaN : +v; };
 const profile = () => ({ nat: $('nat').value, age: num('age') || 0, level: $('level').value, field: $('field').value, grade: num('grade'), best: num('best'), pass: num('pass'),
   studied: NATIVE.includes($('studied').value) ? 'native' : EUROPE.includes($('studied').value) ? 'europe' : 'other', studiedIn: $('studied').value, taught: $('taught').value === '1', years: Number.isFinite(num('years')) ? num('years') : null, ielts: $('t-ielts').checked && num('ielts') || 0, toefl: $('t-toefl').checked && good.tscale === '120' && num('toefl') || 0, toefl6: $('t-toefl').checked && good.tscale === '6' && num('toefl') || 0, refs: +$('refs').value || 0, done: Object.fromEntries(saved.filter(id => plans[id]?.done.length).map(id => [id, plans[id].done])), gre: $('t-gre').checked,
-  ects: $('level').value === 'bachelor' || !courses.length ? null : toEcts(courses, num('span'), num('units')),
+  ects: $('level').value === 'bachelor' || !courses.length ? null : toEcts(sound(), num('span'), num('units')),
   docs: Object.fromEntries(Object.keys(DOCS).map(k => [k, $('d-' + k).checked])), countries: picked.length ? [...picked, 'Worldwide'] : COUNTRIES });
 
 // Can we match? Only with the needed details. Details that nobody typed and nobody is signed in for do not count
@@ -104,7 +115,8 @@ const strip = checks => `<span class="strip" aria-hidden="true">${['ok', 'ask', 
 const TODAY = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; };
 const planned = () => { let n = 0; for (const id of saved) if (!plans[id]) { plans[id] = { from: TODAY(), done: [] }; n++; } if (n) store(); };
 // Applied: kept in the plan, so it syncs with the account and stops the reminder emails
-const applied = id => saved.includes(id) && !!plans[id]?.done.includes('send');
+const BY = Object.fromEntries(PROGRAMMES.map(s => [s.id, s])), half = id => saved.includes(id) && halfSent(BY[id], plans[id]?.done);
+const applied = id => saved.includes(id) && !!plans[id]?.done.includes('send') && !half(id);
 function setApplied(id, on) {
   const o = plans[id] ||= { from: TODAY(), done: [] }, rest = o.done.filter(k => k !== 'send');
   if (on) { if (!saved.includes(id)) saved = [...saved, id]; plans[id] = { ...o, done: [...rest, 'send'], applied: TODAY(), result: 'waiting' }; }
@@ -114,14 +126,25 @@ function setApplied(id, on) {
 let toastT;
 const toast = html => { clearTimeout(toastT); $('toast').innerHTML = html; if (html) toastT = setTimeout(() => { if (!$('toast').contains(document.activeElement)) $('toast').innerHTML = ''; }, 12000); };
 function iApplied(id) {
-  const had = saved.includes(id), s = PROGRAMMES.find(x => x.id === id); setApplied(id, true); if (page === 'matches' && find) go('matches');
+  if (half(id)) return both(id, true);
+  const had = saved.includes(id), s = BY[id]; setApplied(id, true); if (half(id)) { toast(`<span>One question about ${esc(s.name)}: did you send both steps?</span>`); return $(page).querySelector(`[data-both="${id}"]`)?.focus(); } if (page === 'matches' && find) go('matches');
   toast(`<span>${esc(s.name)} moved to Applied.</span><div><button type="button" data-undo="${id}" data-had="${had}">Undo</button><button type="button" data-applied="1">See it</button></div>`);
+  $(page === 'bookmarks' ? 'bHead' : 'head').focus({ preventScroll: true });
+}
+// “Did you send both steps?” Nothing in the plan changes before the student answers
+const short = iso => day(iso).slice(0, daysLeft(iso) < 300 && daysLeft(iso) > -60 ? -5 : undefined);
+const halfText = x => { const t = x.parts.at(-1); return `Step 1 done, step ${x.parts.length} ${t.wait > 0 ? 'opens ' + short(t.opens) : t.days < 0 ? 'closed ' + short(t.closes) : 'closes ' + short(t.closes)}`; };
+const halfHtml = x => `<div class="both" role="group" aria-label="${esc(x.s.name)}"><p><b>${halfText(x)}</b></p><p>Did you send both steps? ${esc(x.parts.map((t, i) => `${i + 1}. ${t.name}`).join('. '))}.${x.parts.at(-1).days < 0 ? '' : ' Your reminders stay on until you answer.'}</p><div class="row"><button type="button" class="btn" data-both="${x.s.id}" data-yes="1">Yes, both</button><button type="button" class="btn line" data-both="${x.s.id}">No, only step 1</button></div></div>`;
+function both(id, yes) {
+  const { applied: on, result, ...o } = plans[id], s = BY[id];
+  plans[id] = yes ? { ...o, done: [...new Set([...s.steps.slice(0, -1).map((t, i) => 's' + i), ...o.done])], applied: on, result: result || 'waiting' } : { ...o, done: [...new Set([...o.done.filter(k => k !== 'send'), 's0'])] };
+  store(); push(); draw(); toast(yes ? `<span>${esc(s.name)} moved to Applied.</span><div><button type="button" data-applied="1">See it</button></div>` : `<span>Thank you. ${esc(s.steps.at(-1).name)} is your next step, and we keep reminding you.</span>`);
   $(page === 'bookmarks' ? 'bHead' : 'head').focus({ preventScroll: true });
 }
 const LOOK = { waiting: 'ask', interview: 'ask', accepted: 'ready', rejected: 'no' };
 function appliedCard({ s }) {
   const o = plans[s.id], r = o.result || 'waiting';
-  return `<article id="p-${s.id}" class="sent">${flagOf(s)}<div><p class="tag ${LOOK[r]}">${RESULTS[r]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p></div>
+  return `<article id="p-${s.id}" class="sent">${flagOf(s)}<div><p class="tag ${LOOK[r]}">${RESULTS[r]}</p><h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p>${s.invited ? `<p class="soft">${esc(s.invited)}</p>` : ''}</div>
 <div class="when">${o.applied ? `<span>Applied</span><b>${day(o.applied)}</b>` : '<b>Applied</b>'}</div>
 <div class="act"><label class="f">What happened?<select id="r-${s.id}" data-result="${s.id}">${Object.entries(RESULTS).map(([k, t]) => `<option value="${k}" ${k === r ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="f">Date you applied<input type="date" id="a-${s.id}" data-when="${s.id}" min="2020-01-01" max="${TODAY()}" value="${o.applied || ''}"></label><a href="${esc(s.url)}" target="_blank" rel="noopener">Official page</a><button type="button" data-unapply="${s.id}">I have not applied yet</button></div></article>`;
 }
@@ -148,16 +171,23 @@ function card(x, plan) {
   const canApply = known && ['ready', 'ask'].includes(status) && !s.later && wait <= 0 && !(days < 0);
   const why = open.find(c => c.state === (status === 'no' ? 'no' : 'fix'));
   const many = s.steps && x.parts, rules = known ? null : rulesOf(s); mid = many && s.step < many.length - 1;
-  return `<article id="p-${s.id}">${flagOf(s)}<div>${known ? `<div class="tags"><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p>${laterTag(x)}</div>` : ''}<h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${esc(known ? x.english : englishShort(s))}</p>${known && why ? `<p class="why ${why.state}">${esc(why.text)}</p>` : ''}${known ? strip(checks) : ''}${many ? datesHtml(x) : ''}</div>
+  return `<article id="p-${s.id}">${flagOf(s)}<div>${known ? `<div class="tags"><p class="tag ${status}">${s.later && status === 'ready' ? 'You fit the rules' : NAMES[status]}</p>${laterTag(x)}</div>` : ''}<h3>${esc(s.name)}</h3><p>${esc(where(s))}</p><p class="money">${esc(s.money)}</p><p class="soft">${esc(known ? x.english : englishShort(s))}</p>${known && why ? `<p class="why ${why.state}">${esc(why.text)}</p>` : ''}${known ? strip(checks) : ''}${many ? datesHtml(x) : ''}${half(s.id) ? halfHtml(x) : ''}</div>
 <div class="when">${days === null ? `<b class="${s.later ? '' : 'live'}">${s.later ? 'Opens later' : 'Open now'}</b>` : `${days > 0 ? `<p class="num ${urge(days)}">${days}</p>` : ''}<span class="${urge(days)}">${left(days)}</span><span>${day(s.deadline)}</span>${many ? `<small>${esc(s.part.name)}</small>` : ''}`}</div>
-<div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button>${s.later || wait > 0 ? '' : mid ? `<button type="button" data-part="${s.id}" data-key="s${s.step}" aria-label="Step ${s.step + 1} done: ${esc(s.part.name)}, ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>Step ${s.step + 1} done</button>` : `<button type="button" data-apply="${s.id}" aria-label="I applied: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>I applied</button>`}<a class="${canApply ? 'btn' : ''}" href="${esc(s.url)}" target="_blank" rel="noopener">${canApply ? 'Apply on official site' : 'Official page'}</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink(x))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}${page === 'bookmarks' || find ? `<button type="button" data-letter="${s.id}" aria-label="Plan my letter: ${esc(s.name)}">Plan my letter</button>` : ''}</div>
-${page === 'bookmarks' ? planHtml(x, plan) : ''}<details data-id="${s.id}" ${opened.has(s.id) ? 'open' : ''}><summary>Rules${known ? `: ${sum}` : ''}</summary><ul ${rules ? 'class="plain"' : ''}>${rules ? rules.map(t => `<li>${esc(t)}</li>`).join('') : [...open, ...ok].map(item).join('')}</ul><p class="soft small">${esc([wait > 0 ? `Opens ${day(s.opens)}.` : '', s.later, s.dateNote, ...(s.notes || []), s.source ? '' : s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' '))}</p>${s.source ? `<p class="soft small">Rules read on ${day(s.checked)} on the official site: ${[s.source].flat().map((u, i, l) => `<a href="${esc(u)}" target="_blank" rel="noopener">${l.length > 1 ? 'page ' + (i + 1) : 'see the page'}</a>`).join(', ')}.</p>` : ''}<p class="soft small checked">${s.source ? `Last checked ${day(s.checked)}.` : `Rules not yet read one by one on the official page. List updated ${CHECKED}.`} <button type="button" class="link" data-report="${s.id}">Report a mistake</button></p></details></article>`;
+<div class="act"><button type="button" data-save="${s.id}" aria-pressed="${on}" aria-label="${on ? 'Remove bookmark' : 'Bookmark'}: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmarks"/></svg>${on ? 'Bookmarked' : 'Bookmark'}</button>${s.later || wait > 0 || half(s.id) ? '' : mid ? `<button type="button" data-part="${s.id}" data-key="s${s.step}" aria-label="Step ${s.step + 1} done: ${esc(s.part.name)}, ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>Step ${s.step + 1} done</button>` : `<button type="button" data-apply="${s.id}" aria-label="I applied: ${esc(s.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>I applied</button>`}<a class="${canApply ? 'btn' : ''}" href="${esc(s.url)}" target="_blank" rel="noopener">${canApply ? 'Apply on official site' : 'Official page'}</a>${page === 'bookmarks' && days !== null && days >= 0 ? `<a href="${esc(googleLink(x))}" target="_blank" rel="noopener">Add next reminder to Google Calendar</a>` : ''}${page === 'bookmarks' || find ? `<button type="button" data-letter="${s.id}" aria-label="Plan my letter: ${esc(s.name)}">Plan my letter</button>` : ''}</div>
+${page === 'bookmarks' ? planHtml(x, plan) : ''}<details data-id="${s.id}" ${opened.has(s.id) ? 'open' : ''}><summary>Rules${known ? `: ${sum}` : ''}</summary><ul ${rules ? 'class="plain"' : ''}>${rules ? rules.map(t => `<li>${esc(t)}</li>`).join('') : [...open, ...ok].map(item).join('')}</ul><p class="soft small">${esc([wait > 0 ? `Opens ${day(s.opens)}.` : '', s.later, s.invited, s.dateNote, ...(s.notes || []), s.source ? '' : s.official ? 'Source: official website.' : 'Source: scholarship listings, so check the official website.'].filter(Boolean).join(' '))}</p>${s.source ? `<p class="soft small">Rules read on ${day(s.checked)} on the official site: ${[s.source].flat().map((u, i, l) => `<a href="${esc(u)}" target="_blank" rel="noopener">${l.length > 1 ? 'page ' + (i + 1) : 'see the page'}</a>`).join(', ')}.</p>` : ''}<p class="soft small checked">${s.source ? `Last checked ${day(s.checked)}.` : `Rules not yet read one by one on the official page. List updated ${CHECKED}.`} <button type="button" class="link" data-report="${s.id}">Report a mistake</button></p></details></article>`;
 }
 
+// Asks for a new answer where the saved one cannot be used
+const OLD = { europe: 'Europe', native: 'an English-speaking country', other: 'another country' };
+function heldNotes() {
+  for (const e of inputs) { const on = e.id in held && e.value === EMPTY[e.id], id = 'held-' + e.id; let m = $(id); if (!on && !m) continue;
+    if (!m) { m = document.createElement('small'); m.id = id; m.className = 'warn held'; e.after(m); e.setAttribute('aria-describedby', [e.getAttribute('aria-describedby'), id].filter(Boolean).join(' ')); }
+    m.hidden = !on; if (on) m.textContent = `Your saved answer is “${OLD[held[e.id]] || held[e.id]}”. ${e.matches('select') ? 'It is not in our list. Please choose again.' : 'We cannot use this number. Please type it again.'}`; }
+}
 let sortOwn = true; // False while “Best match” is not possible, so the list is by date
 let regionWas = ''; // A region chosen before the page was reloaded
 function draw() {
-  settle(); const p = profile(), need = lacking(); known = knows();
+  settle(); heldNotes(); const p = profile(), need = lacking(); known = knows();
   const ask = doubt(), offer = known && !demo && !user && online;
   $('demoBar').hidden = !demo; document.body.classList.toggle('on-demo', demo);
   for (const b of document.querySelectorAll('.try')) b.hidden = known || touched;
@@ -237,7 +267,7 @@ function draw() {
   $('todo').hidden = !marks.length || (known && !steps.length);
   $('todoT').innerHTML = !known ? 'Add your details and we make a step-by-step plan for each bookmark. <a href="#profile">Add my details</a>' : steps.length ? `${steps.length} ${steps.length === 1 ? 'step' : 'steps'} left. A paper you tick here counts for every scholarship.` : '';
   $('todoL').innerHTML = some.map(t => stepHtml(t, t.id, 'todo')).join(''); $('todoAll').hidden = steps.length < 6; $('todoAll').textContent = allSteps ? 'Show fewer steps' : `Show all ${steps.length} steps`;
-  timeline(marks.flatMap(x => x.parts.filter(t => !t.done && t.days >= 0).map(t => ({ ...x, days: t.days, title: t.name ? `${t.name}, ${x.s.name}` : x.s.name }))).sort((a, b) => a.days - b.days));
+  timeline(marks.flatMap(x => x.parts.filter(t => !t.done && t.days >= 0).map(t => ({ ...x, t, key: `${x.s.id}-${t.i}`, days: t.days, title: t.name ? `${t.name}, ${x.s.name}` : x.s.name }))).sort((a, b) => a.days - b.days));
 
   // Account
   $('join').hidden = !!user; $('member').hidden = !user; $('offline').hidden = online;
@@ -260,18 +290,24 @@ function drawBell(marks) {
   $('bellL').innerHTML = top.length ? `<ul class="bellL">${top.map(({ s, t }) => `<li><button type="button" data-mark="${s.id}">${flagOf(s)}<span><b>${esc(s.name)}</b><small>${t.name ? esc(t.name) + ', ' : ''}${day(t.closes)}</small></span><em class="${urge(t.days)}">${t.wait > 0 ? `Opens in ${t.wait} ${t.wait === 1 ? 'day' : 'days'}` : t.days ? `${t.days} ${left(t.days)}` : 'Closes today'}</em></button></li>`).join('')}</ul><div class="row"><a class="btn line" href="#bookmarks">See all my bookmarks</a></div>`
     : `<p class="soft">${marks.length ? 'None of your bookmarks has a closing date right now.' : 'No deadlines yet. Bookmark a scholarship, and its closing date shows here.'}</p><div class="row">${marks.length ? '<a class="btn" href="#bookmarks">See my bookmarks</a>' : '<a class="btn" href="#matches">Find scholarships</a>'}</div>`;
 }
+let dotOn = ''; // The dot that was tapped
+// One column of the same width for each month, so every month has room for its name
 function timeline(show) {
-  const now = new Date(), end = Math.max(60, ...show.map(x => x.days)) + 8, used = {};
-  let months = '';
-  for (let i = 1; i < 13; i++) { const f = new Date(now.getFullYear(), now.getMonth() + i, 1), x = Math.round((f - now) / 864e5) + 1; if (x < end) months += `<span style="left:${x / end * 100}%">${MON[f.getMonth()]}</span>`; }
-  $('timeBox').hidden = show.length < 2;
-  $('time').innerHTML = months + show.map(x => { const b = Math.round(x.days / end * 30), k = used[b] = (used[b] ?? -1) + 1; return `<button type="button" class="${known ? x.status : 'plain'}" data-to="p-${x.s.id}" style="left:${x.days / end * 100}%;bottom:${7 + k * 20}px" title="${esc(x.title)}" aria-label="${esc(x.title)}, ${x.days} ${left(x.days)}"></button>`; }).join('');
-  $('time').style.height = 26 + 20 * Math.max(1, ...Object.values(used).map(v => v + 1)) + 'px';
+  $('timeBox').hidden = !show.length; if (!show.length) return;
+  const at = iso => iso.slice(0, 4) * 12 + +iso.slice(5, 7) - 1, from = at(TODAY()), n = at(show.at(-1).t.closes) - from + 1, levels = [];
+  const months = Array.from({ length: n }, (_, i) => { const m = (from + i) % 12, y = Math.floor((from + i) / 12); return `<span style="left:${i / n * 100}%;width:${100 / n}%">${MON[m]}${i && !m ? ` ’${String(y).slice(2)}` : ''}</span>`; }).join('');
+  const dots = show.map(x => { const c = x.t.closes, left = (at(c) - from + (c.slice(8) - .5) / new Date(c.slice(0, 4), c.slice(5, 7), 0).getDate()) / n * 100; // Dots that would touch go one row up
+    let k = levels.findIndex(l => left - l >= 2800 / (n * 40)); if (k < 0) k = levels.length; levels[k] = left;
+    return `<button type="button" class="${known ? x.status : 'plain'}" data-dot="${x.key}" aria-pressed="${x.key === dotOn}" style="left:${left}%;bottom:${8 + k * 28}px" title="${esc(x.title)}, ${day(c)}" aria-label="${esc(x.title)}, closes ${day(c)}"></button>`; }).join('');
+  $('time').innerHTML = months + dots; $('time').style.height = 20 + 28 * levels.length + 'px'; $('time').style.minWidth = n * 40 + 'px';
+  const x = show.find(x => x.key === dotOn), html = x ? `<div><b>${esc(x.s.name)}</b><span>${esc(x.s.uni)}</span><span>${x.t.name ? esc(x.t.name) + ': closes' : 'Closes'} ${day(x.t.closes)}${x.t.time ? ', ' + esc(x.t.time) : ''}${x.days ? ` (${x.days} ${left(x.days)})` : ' (today)'}</span></div><button type="button" class="btn line" data-mark="${x.s.id}">Go to it</button>` : '<p class="soft">Tap a dot to see the scholarship and its date.</p>';
+  if (timeline.now !== html) $('timeT').innerHTML = timeline.now = html; // Read aloud only when it changes
 }
 let slide = 0, upNext = [];
 // Only scholarships this student can apply to today, or likely can. Anything missing or not eligible stays out.
 function turn(all, p) {
-  if (all) upNext = all.filter(x => x.s.funded && (!known || can(x)) && !x.later && x.days !== null && x.days >= 0 && !(x.s.opens && daysLeft(x.s.opens) > 0)).sort((a, b) => a.days - b.days).slice(0, known ? 5 : 1);
+  // With places picked, only those places: a worldwide award stays in the lists, not here
+  if (all) upNext = all.filter(x => x.s.funded && (!picked.length || picked.includes(x.s.country)) && (!known || can(x)) && !x.later && x.days !== null && x.days >= 0 && !(x.s.opens && daysLeft(x.s.opens) > 0)).sort((a, b) => a.days - b.days).slice(0, known ? 5 : 1);
   slide = Math.min(slide, Math.max(0, upNext.length - 1)); $('more').hidden = upNext.length < 2;
   const x = upNext[slide], s = x?.s, d = x?.days;
   const html = s ? `<div><h2>${esc(s.name)}</h2><p>${esc(where(s))}</p>${known ? `<div class="tags"><p class="tag ${x.status}">${NAMES[x.status]}</p>${laterTag(x)}</div>` : ''}<button type="button" class="btn" data-find="${s.id}">View details</button></div><div class="days">${flagOf(s)}<p class="${urge(d)}"><b>${d || 'Today'}</b>${d ? left(d) : 'last day'}</p></div>` : all ? noneNext(all, p) : turn.now;
@@ -280,6 +316,7 @@ function turn(all, p) {
 // Nothing is closing: say what the student can do about it
 function noneNext(all, p) {
   const say = (h, t, b) => `<div class="none"><h2>${h}</h2><p>${esc(t)}</p>${b}</div>`, free = all.filter(x => x.s.funded && can(x) && !x.later).length, best = known && topMoves(p).find(m => m.opened.some(x => x.s.funded));
+  if (!known && picked.length) return say('No closing dates coming up', 'Nothing in the places you picked has a closing date right now.', '<a class="btn" href="#matches">See what is there</a>');
   if (!known) return say('No closing dates coming up', 'Some scholarships are open without a fixed date. Look through them all.', '<a class="btn" href="#matches">See all scholarships</a>');
   if (free) return say('No closing dates coming up', `${free} ${free === 1 ? 'scholarship is' : 'scholarships are'} open to you without a fixed date. Apply early.`, '<a class="btn" href="#matches">See my matches</a>');
   if (best) return say('Nothing you can apply for yet', `${wiWords(best.change, p)} and unlock ${some(best.opened)}.`, '<a class="btn" href="#whatif">See how</a>');
@@ -290,7 +327,7 @@ $('more').onclick = () => { slide = (slide + 1) % upNext.length; turn(); };
 const due = x => x.days === null ? 'Open now' : x.days ? `${x.days} ${left(x.days)}` : 'Closes today';
 // The front page before we know the student: what closes soon, for everyone
 function homeOpen(p) {
-  const all = bookmarks(PROGRAMMES, PROGRAMMES.map(s => s.id), p).filter(x => x.s.funded && !x.later && !applied(x.s.id) && (x.days === null || x.days >= 0) && !(x.s.part?.after && x.s.missed >= 0) && !(x.s.opens && daysLeft(x.s.opens) > 0));
+  const all = bookmarks(PROGRAMMES.filter(s => p.countries.includes(s.country)), PROGRAMMES.map(s => s.id), p).filter(x => x.s.funded && !x.later && !applied(x.s.id) && (x.days === null || x.days >= 0) && !(x.s.part?.after && x.s.missed >= 0) && !(x.s.opens && daysLeft(x.s.opens) > 0));
   turn(all, p); const first = upNext[0]?.s.id, eng = s => s.rules.eng || {};
   $('heroB').textContent = 'Find my matches'; $('mineH').textContent = 'Scholarships closing soon'; $('tip').hidden = true; $('tip').innerHTML = '';
   $('mine').innerHTML = all.filter(x => x.s.id !== first).slice(0, 3).map(x => `<button type="button" data-find="${x.s.id}"><h3>${esc(x.s.name)}</h3><b>${esc(x.s.money)}</b><span class="soft">${esc(englishShort(x.s))}</span><span class="uni">${flagOf(x.s)}<span>${esc(x.s.uni)}<em class="${urge(x.days)}">${due(x)}</em></span></span></button>`).join('');
@@ -416,11 +453,11 @@ $('places').addEventListener('change', e => { e.stopPropagation(); const d = e.t
   picked = on ? [...new Set([...picked, ...l])] : picked.filter(c => !l.includes(c)); change(); });
 
 // Courses from the transcript, counted per subject area
-const rowHtml = (c, i) => `<div class="course"><input data-i="${i}" data-k="title" value="${esc(c.title)}" aria-label="Course name" placeholder="Course name"><select data-i="${i}" data-k="subject" aria-label="Subject of ${esc(c.title || 'this course')}">${Object.entries(SUBJECTS).map(([k, [n]]) => `<option value="${k}" ${k === c.subject ? 'selected' : ''}>${n}</option>`).join('')}</select><input data-i="${i}" data-k="units" type="number" inputmode="decimal" min="0.5" max="60" step="0.5" value="${c.units ?? ''}" aria-label="Credit units of ${esc(c.title || 'this course')}" placeholder="Units"><button type="button" data-drop="${i}" aria-label="Remove ${esc(c.title || 'this course')}">×</button><small class="err warn" role="alert" hidden>${UNIT}</small></div>`;
+const rowHtml = (c, i) => `<div class="course"><input data-i="${i}" data-k="title" value="${esc(c.title)}" aria-label="Course name" placeholder="Course name"><select data-i="${i}" data-k="subject" aria-label="Subject of ${esc(c.title || 'this course')}">${Object.entries(SUBJECTS).map(([k, [n]]) => `<option value="${k}" ${k === c.subject ? 'selected' : ''}>${n}</option>`).join('')}</select><input data-i="${i}" data-k="units" type="number" inputmode="decimal" min="0.5" max="60" step="0.5" value="${c.units ?? ''}" aria-label="Credit units of ${esc(c.title || 'this course')}" placeholder="Units"><button type="button" data-drop="${i}" aria-label="Remove ${esc(c.title || 'this course')}">×</button><small class="err warn" role="alert" ${c.units == null || unitOk(c.units) ? 'hidden' : ''}>${UNIT}</small></div>`;
 const listCourses = () => $('rows').innerHTML = courses.map(rowHtml).join('');
 function subjects() {
   $('courses').hidden = !courses.length; $('addFirst').hidden = !!courses.length; if (!courses.length) return;
-  const e = toEcts(courses, num('span'), num('units')), blank = courses.filter(c => !c.units).length, l = e ? Object.entries(e.areas).filter(([k, v]) => v > 0 && k !== 'other').sort((a, b) => b[1] - a[1]) : [];
+  const e = toEcts(sound(), num('span'), num('units')), blank = sound().filter(c => !c.units).length, l = e ? Object.entries(e.areas).filter(([k, v]) => v > 0 && k !== 'other').sort((a, b) => b[1] - a[1]) : [];
   $('bars').innerHTML = l.map(([k, v]) => `<div class="bar"><b>${AREAS[k]}</b><span>${Math.round(v)} ECTS</span><i><u style="width:${v / l[0][1] * 100}%"></u></i><small>${esc([...new Set(courses.filter(c => SUBJECTS[c.subject]?.[1] === k && c.units).map(c => SUBJECTS[c.subject][0]))].filter(n => n !== AREAS[k]).join(', '))}</small></div>`).join('') || '<p>Add the credit units of your courses to see this.</p>';
   $('ectsT').textContent = `This is an estimate. ECTS counts 60 credits for each full-time year, so we scale your units to a ${$('span').value}-year degree. The university makes the final decision.`;
   $('listT').textContent = `Check your ${courses.length} ${courses.length === 1 ? 'course' : 'courses'}${blank ? `: ${blank} without units` : ''}`;
@@ -439,7 +476,13 @@ $('form').addEventListener('input', e => { if (e.target.id === 'file') return;
   if (e.target.id === 'tscale') $('toefl').value = ''; // A score means nothing on the other scale
   if (/^t-/.test(e.target.id) && e.target.checked) { change(); return $({ 't-ielts': 'ielts', 't-toefl': $('tscale').value ? 'toefl' : 'tscale', 't-gre': 'greS' }[e.target.id]).focus(); }
   change(); });
-$('form').addEventListener('submit', e => { e.preventDefault(); if (stuck(step)) return; const gap = step === 3 && lacking()[0]; if (gap) { toStep(gap[2]); $(gap[0]).focus(); $(gap[0]).scrollIntoView({ block: 'center' }); return toast(`<span>To see your matches, add ${esc(gap[1])}.</span>`); } if (step === 3) { spot.matches = 0; limit = PER; go('matches'); focusPage(); } else { toStep(step + 1); scrollTo(0, 0); $('steps').children[step].focus({ preventScroll: true }); } });
+// Opens the first needed field that is still empty, and puts the cursor there
+function toGap(say) {
+  const l = lacking(), gap = l[0]; if (!gap) return false;
+  toStep(gap[2]); $(gap[0]).focus({ preventScroll: true }); $(gap[0]).scrollIntoView({ block: 'center' });
+  toast(l.length === NEED.length && !say ? '' : `<span>To see your matches, add ${esc(listed(l.map(n => n[1])))}.</span>`); return true;
+}
+$('form').addEventListener('submit', e => { e.preventDefault(); if (stuck(step)) return; if (step === 3 && toGap(true)) return; if (step === 3) { spot.matches = 0; limit = PER; go('matches'); focusPage(); } else { toStep(step + 1); scrollTo(0, 0); $('steps').children[step].focus({ preventScroll: true }); } });
 $('back').onclick = () => { toStep(step - 1); $('steps').children[step].focus({ preventScroll: true }); };
 $('none').onclick = () => { picked = []; change(); $('places').querySelector('button').focus(); };
 $('place').onchange = () => { const v = $('place').value; if (v !== 'own') pick(v === 'all' ? [] : CONTINENTS[v]); };
@@ -451,12 +494,14 @@ $('filtB').onclick = () => $('filtB').setAttribute('aria-expanded', $('filt').cl
 $('q').addEventListener('input', () => { limit = PER; spot.matches = 0; if (page !== 'matches' || find) go('matches'); else { draw(); scrollTo(0, 0); } });
 document.addEventListener('toggle', e => { const id = e.target.dataset?.id; if (id) e.target.open ? opened.add(id) : opened.delete(id); }, true);
 document.addEventListener('click', e => {
-  const t = e.target.closest('a[href^="#"],[data-demo],[data-go],[data-tab],[data-kind],[data-mark],[data-save],[data-step],[data-to],[data-find],[data-place],[data-plan-of],[data-scores],[data-letter],[data-report],[data-apply],[data-part],[data-unapply],[data-undo],[data-applied],[data-btab]'); if (!t) return;
+  const t = e.target.closest('a[href^="#"],[data-demo],[data-go],[data-tab],[data-kind],[data-mark],[data-save],[data-step],[data-to],[data-find],[data-place],[data-plan-of],[data-both],[data-dot],[data-scores],[data-letter],[data-report],[data-apply],[data-part],[data-unapply],[data-undo],[data-applied],[data-btab]'); if (!t) return;
   const d = t.dataset;
   if (d.demo) { demoOn(); scrollTo(0, 0); focusPage(); }
   else if (d.letter) openLetter(d.letter);
   else if (d.report) { const s = PROGRAMMES.find(x => x.id === d.report); if ($('report').dataset.id !== s.id) $('rText').value = ''; $('report').dataset.id = s.id; $('rFor').textContent = `${s.name}, ${s.uni}`; $('rMsg').textContent = ''; $('rForm').hidden = false; openWindow('report'); $('rText').focus(); }
   else if (d.apply) iApplied(d.apply);
+  else if (d.both) both(d.both, !!d.yes);
+  else if (d.dot) { dotOn = d.dot; draw(); $('time').querySelector(`[data-dot="${d.dot}"]`).focus({ preventScroll: true }); }
   else if (d.part) partDone(d.part, d.key, !d.off);
   else if (d.unapply) { setApplied(d.unapply, false); toast('<span>Moved back to To apply.</span>'); $('bHead').focus({ preventScroll: true }); }
   else if (d.undo) { setApplied(d.undo, false); if (d.had === 'false') { saved = saved.filter(x => x !== d.undo); store(); push(); draw(); } toast(''); $(page).querySelector(`[data-apply="${d.undo}"]`)?.focus(); }
@@ -473,7 +518,7 @@ document.addEventListener('click', e => {
   else if (d.step) { if (+d.step > step && stuck(step)) return; toStep(+d.step); $('steps').children[step].focus({ preventScroll: true }); }
   else if (d.to) $(d.to)?.scrollIntoView({ block: 'start' });
   else if (d.find) { opened.add(d.find); go('matches', false, d.find); focusPage(); }
-  else if (!e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); go(t.hash.slice(1)); focusPage(); }
+  else if (!e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); go(t.hash.slice(1)); if (!(t.hash === '#profile' && !t.closest('nav') && !demo && toGap())) focusPage(); }
 });
 // Ticking a step: papers belong to the student, so they change in My details too
 $('bookmarks').addEventListener('change', e => { const { result, when } = e.target.dataset, v = e.target.value;
@@ -481,7 +526,8 @@ $('bookmarks').addEventListener('change', e => { const { result, when } = e.targ
   const { stepKey: k, of } = e.target.dataset, on = e.target.checked; if (!k) return;
   const list = e.target.closest('ul'), at = [...list.querySelectorAll('[data-step-key]')].indexOf(e.target), id = e.target.id;
   if (of && k === 'send') return on ? iApplied(of) : setApplied(of, false);
-  if (of) { const o = plans[of] ||= { from: TODAY(), done: [] }; o.done = on ? [...new Set([...o.done, k])] : o.done.filter(x => x !== k); }
+  if (of && half(of) && !on) { plans[of].done = plans[of].done.filter(x => x !== 'send' && x !== k); }
+  else if (of) { const o = plans[of] ||= { from: TODAY(), done: [] }; o.done = on ? [...new Set([...o.done, k])] : o.done.filter(x => x !== k); }
   else if (k === 'referees') { const n = +e.target.dataset.need, have = +$('refs').value; $('refs').value = on ? Math.max(n, have) : Math.min(n - 1, have); }
   else $(k === 'gre' ? 't-gre' : 'd-' + k).checked = on;
   store(); push(); draw();
@@ -532,8 +578,8 @@ function welcome(u) {
   const who = owner(), { saved: _, ...here } = state(), there = u.details; user = u; write('-owner', u.email);
   if (who && who !== u.email) { forgetTyped(); flag(false); write('-other'); show({ ...JSON.parse(blank), ...there, saved: u.saved }); }
   else if (who && unsent()) { saved = [...new Set([...u.saved, ...saved])]; plans = { ...there?.plans, ...plans }; push(); }
-  else if (there) { const first = !who; if (first && here.touched && there.touched && !same(here, there)) write('-other', here);
-    const keep = here.touched && !there.touched && (first || isExample(here)); show({ ...(keep ? here : there), saved: u.saved, plans: { ...(first && here.plans), ...there.plans } }); if (first) push(); }
+  else if (there) { const first = !who; if (first && here.touched && filled(here) && filled(there) && !same(here, there)) write('-other', here);
+    const keep = here.touched && !there.touched && (first ? !filled(there) : isExample(here)); show({ ...(keep ? here : there), saved: u.saved, plans: { ...(first && here.plans), ...there.plans } }); if (first) push(); }
   else { saved = who ? u.saved : [...new Set([...u.saved, ...saved])]; push(); }
   planned(); store(); if (!u.hasPassword) $('pwBox').open = true;
 }
@@ -544,7 +590,7 @@ document.addEventListener('visibilitychange', refresh);
 // “Are these details yours?” Nothing is cleared before the student answers
 $('doubtY').onclick = () => { sure = touched = true; store(); push(); draw(); toast('<span>Thank you. Your details stay as they are.</span>'); focusPage(); };
 $('doubtN').onclick = () => { show({ ...state(), v: {}, touched: false, courses: [] }); store(); push(); draw(); toast('<span>Cleared. Your bookmarks are still here.</span><div><a class="btn light" href="#profile">Add my details</a></div>'); focusPage(); };
-$('useOther').onclick = () => { const o = read('-other'); if (o) { show({ ...o, saved, plans }); store(); push(); } write('-other'); note('Your account now has the details from this device.'); draw(); };
+$('useOther').onclick = () => { const o = read('-other'); if (o) { show({ ...over(o, doubt() ? { v: {} } : state()), touched: true, saved, plans }); store(); push(); } write('-other'); note('Your account now has the details from this device.'); draw(); };
 $('dropOther').onclick = () => { write('-other'); note('Kept the details from your account.'); draw(); };
 async function connect() {
   if (window.claude || !location.protocol.startsWith('http')) return;

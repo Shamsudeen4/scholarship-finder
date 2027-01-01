@@ -24,3 +24,7 @@ Goal: the list in `data.js` is correct and gains new scholarships every week. A 
 ## Several dated steps
 
 When a scholarship has more than one closing day, such as a university application and then a scholarship form, use `steps` (see the top of data.js). `deadline` must be the closing day of the first step. Write the time and time zone only when the official page gives them. Put `after: true` on a step that is only open to people who did the step before. When all steps have closed, replace them with the new round or use `later`.
+
+## When the English score is needed
+
+Each entry can say `englishTiming`: `apply`, `enrol`, `none` or `unknown`. Save it only with `englishSource` (the official page), `englishQuote` (the exact sentence) and `englishChecked` (the day). If the university and the scholarship differ, keep both in `englishAlso` and use the stricter one. Never guess: if the page does not say it, use `unknown`, and the site tells the student to ask the school.

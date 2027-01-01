@@ -31,7 +31,7 @@ function makePlan(x, p, own, today) {
   const need = refsFor(s); if (need) add('referees', refsOf(p) >= need, { title: refTitle(need), need });
   if (r.eng) { const [state, , route] = checkEnglish(r.eng, p), say = englishNeed(r.eng);
     if (route === 'letter') add('moi', state === 'ok');
-    else if (route === 'test') add('test', state === 'ok', { title: `Get ${say}`, ielts: r.eng.ielts || 0, toefl: r.eng.toefl || 0, toefl6: r.eng.toefl6 || 0 }); }
+    else if (route === 'test') add('test', state === 'ok', { ...(s.englishTiming === 'enrol' && { after: true, hint: 'You can apply without it. You need it before you enrol.' }), title: `Get ${say}`, ielts: r.eng.ielts || 0, toefl: r.eng.toefl || 0, toefl6: r.eng.toefl6 || 0 }); }
   if (r.gre === 'outside-europe' && p.studied !== 'europe') add('gre', !!p.gre);
   // Every dated step is its own line, with its own date
   const dated = x.parts?.[0]?.name ? x.parts : null;
@@ -39,13 +39,13 @@ function makePlan(x, p, own, today) {
   else add('send', done.includes('send'), { own: true });
   // With less time than usual, every step moves closer together
   const from = own?.from && own.from < today ? own.from : today, total = s.deadline ? Math.max(0, gap(from, s.deadline)) : 0, tight = Math.min(1, total / 50);
-  for (const t of steps) if (s.deadline) { const left = t.closes ? Math.max(0, gap(from, t.closes)) : total;
+  for (const t of steps) if (s.deadline && !t.after) { const left = t.closes ? Math.max(0, gap(from, t.closes)) : total;
     t.by = shiftDay(t.closes || s.deadline, -Math.min(left, Math.ceil(STEP[t.key][0] * (t.closes ? Math.min(1, left / 50) : tight))));
     const opens = t.closes ? t.opens : t.key === 'send' && s.opens; if (opens && t.by < opens) t.by = opens;
     if (t.by < today && !t.done) { t.late = true; t.by = today; } }
-  steps.sort((a, b) => STEP[b.key][0] - STEP[a.key][0]);
-  const sent = done.includes('send');
-  return { steps, sent, ready: steps.filter(t => t.done).length, total: steps.length, short: !sent && x.days !== null && x.days < 21 && steps.some(t => ['test', 'gre'].includes(t.key) && !t.done) };
+  steps.sort((a, b) => !!a.after - !!b.after || STEP[b.key][0] - STEP[a.key][0]);
+  const sent = done.includes('send'), now = steps.filter(t => !t.after); // What is needed only after the offer is not part of applying
+  return { steps, sent, ready: now.filter(t => t.done).length, total: now.length, short: !sent && x.days !== null && x.days < 21 && now.some(t => ['test', 'gre'].includes(t.key) && !t.done) };
 }
 
 // One list for all bookmarks. A paper that several scholarships need shows once, with its earliest date.
@@ -54,7 +54,7 @@ function nextSteps(items) {
   for (const { x, plan } of items) if (plan && !plan.sent) for (const t of plan.steps) if (!t.done) {
     if (t.own) { all.push({ ...t, id: x.s.id, names: [x.s] }); continue; }
     const o = shared[t.key]; if (!o) { all.push(shared[t.key] = { ...t, names: [x.s] }); continue; }
-    o.names.push(x.s); o.late ||= t.late; if (t.by && (!o.by || t.by < o.by)) o.by = t.by;
+    o.names.push(x.s); if (o.after && !t.after) { o.after = false; o.hint = t.hint; } o.late ||= t.late; if (t.by && (!o.by || t.by < o.by)) o.by = t.by;
     if (t.key === 'test') { o.ielts = Math.max(o.ielts, t.ielts); o.toefl = Math.max(o.toefl, t.toefl); o.toefl6 = Math.max(o.toefl6, t.toefl6); o.title = 'Get ' + englishNeed(o); }
     if (t.key === 'referees') { o.need = Math.max(o.need, t.need); o.title = refTitle(o.need); }
   }

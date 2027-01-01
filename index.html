@@ -37,7 +37,7 @@
 <header><a class="logo" href="#home"><svg aria-hidden="true"><use href="#i-logo"/></svg>Scholarship finder</a>
 <label class="search"><svg aria-hidden="true"><use href="#i-matches"/></svg><input id="q" type="search" placeholder="Search school or scholarship" aria-label="Search school or scholarship"></label>
 <button type="button" class="mode" id="mode"><svg class="moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="sun" aria-hidden="true"><use href="#i-sun"/></svg></button>
-<a class="bell" id="bell" href="#bookmarks"><svg aria-hidden="true"><use href="#i-bell"/></svg></a>
+<button type="button" class="bell" id="bell" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-bell"/></svg></button>
 <a class="chip" href="#profile"><span class="face" id="face" aria-hidden="true"></span><span><b id="chipN"></b><small id="chipT"></small></span></a></header>
 
 <main>
@@ -52,8 +52,8 @@
 <path fill="#1c8a8c" d="M18 196h62v18H18z"/><path fill="#fff" d="M24 201h56v8H24z"/><path fill="#0b5a54" d="M26 178h52v18H26z"/><path fill="#3b5bb5" d="M32 183h46v8H32z"/><path fill="#ffb13d" d="M20 162h50v16H20z"/><path fill="#fff" d="M26 166h44v8H26z"/>
 <path d="M236 214v-12" stroke="#0f172a" stroke-width="6"/><circle cx="236" cy="184" r="20" fill="#3f86c9"/><path fill="#7fc08a" d="M222 172q12-10 20-2-2 12-12 12-8 0-8-10zM238 188q12-4 14 2-4 10-12 12-6-6-2-14z"/><path fill="#0f172a" d="M10 214h260v8H10z"/></svg></div>
 <div class="next"><p class="k">Closing next</p><div id="slide" aria-live="polite"></div><button type="button" id="more" aria-label="Show the next deadline"><svg aria-hidden="true"><use href="#i-next"/></svg></button></div></div>
-<div class="h"><h2 id="mineH"></h2><a href="#matches">See all</a></div><div class="cards" id="mine"></div>
 <a class="tip" id="tip" href="#whatif" hidden></a>
+<div class="h"><h2 id="mineH"></h2><a href="#matches">See all</a></div><div class="cards" id="mine"></div>
 <div class="low"><div class="panel"><h2>Where do you want to study?</h2><p class="soft">Pick a part of the world to see its scholarships.</p><div class="dest" id="dest"></div></div>
 <div class="panel"><h2>No IELTS needed</h2><p class="soft" id="freeT"></p><ul class="free" id="free"></ul></div></div>
 </section>
@@ -103,9 +103,11 @@
 <section class="page" id="matches" hidden><div>
 <div class="headrow"><h1 tabindex="-1" id="head" aria-live="polite"></h1><a class="btn line" href="#whatif">What if?</a></div><p class="soft" id="sub"></p>
 <p class="note" id="example">These results are for an example student. <a href="#profile">Enter my details</a></p>
-<p class="row" id="one" hidden><a class="btn" href="#matches">See all my matches</a><a class="btn line" href="#profile">Enter my details</a></p>
-<div id="filters"><div class="frow"><button type="button" class="btn line" id="filtB" aria-expanded="false" aria-controls="filt"></button><a class="btn line" href="#whatif">What if?</a></div><div class="filt" id="filt"><select id="place" aria-label="Part of the world"></select><select id="region" aria-label="State or region"></select><select id="fund" aria-label="Funding"><option value="">All programmes</option><option value="1">Scholarships only</option></select><select id="noielts" aria-label="IELTS"><option value="">With or without IELTS</option><option value="1">No IELTS needed for me</option></select></div>
-<div class="tabs" id="tabs"></div></div><div class="list" id="list"></div><p class="soft small" id="foot"></p></div></section>
+<p class="row" id="one" hidden><a class="btn" href="#matches">See all my matches</a><a class="btn line" href="#profile" id="oneB">Enter my details</a></p>
+<div id="filters"><div class="tabs kinds" id="kinds" role="group" aria-label="What to show"></div>
+<div class="frow"><button type="button" class="btn line" id="filtB" aria-expanded="false" aria-controls="filt"></button><label class="sortL"><span>Sort by</span><select id="sort"><option value="match">Best match</option><option value="date">Nearest deadline</option><option value="fund">Best funding</option></select></label></div>
+<div class="filt" id="filt"><div class="sel"><select id="place" aria-label="Part of the world"></select><select id="region" aria-label="State or region"></select><select id="noielts" aria-label="IELTS"><option value="">With or without IELTS</option><option value="1">No IELTS needed for me</option></select></div>
+<div class="tabs" id="tabs" role="group" aria-label="Where you stand"></div></div></div><div class="list" id="list"></div><div class="moreB" id="moreB" hidden><p class="soft" id="moreT" role="status"></p><button type="button" class="btn line" id="moreGo">Show more</button></div><p class="soft small" id="foot"></p></div></section>
 
 <section class="page" id="whatif" hidden><div>
 <h1 tabindex="-1">What if?</h1><p class="soft">Try a change and see what it opens. Your saved details stay as they are.</p>
@@ -141,6 +143,7 @@
 <p class="soft small">We store your email, a scrambled form of your password that we cannot read, your bookmarks, plans and what you enter in My details, such as your grade, nationality and course list. Your transcript file is never uploaded. You can delete everything at any time.</p></div>
 <aside class="dark"><div><h2>What your account does</h2><ul><li>Emails you 1 week before, 3 days before and on the last day</li><li>Keeps your bookmarks, details and plans on every phone and laptop</li><li>Opens anywhere with your email and password</li></ul></div></aside></div></section>
 </main>
+<dialog id="bells" aria-labelledby="bellH"><div class="lhead"><h2 id="bellH">Upcoming deadlines</h2><button type="button" class="x" data-close="bells" aria-label="Close">×</button></div><div id="bellL"></div></dialog>
 <dialog id="cmp" class="wide" aria-labelledby="cH"><div class="lhead"><div><h2 id="cH">Compare</h2><p class="soft">Pick two or three of your bookmarks.</p></div><button type="button" class="x" data-close="cmp" aria-label="Close">×</button></div>
 <div class="cpick" id="cPick"></div><div class="cscroll" id="cOut" tabindex="0" role="region" aria-label="Comparison"></div>
 <p class="soft small">Costs are your own numbers, in one currency of your choice. We do not guess fees or living costs: find them on the official page and your embassy’s site. Leave out what the scholarship pays.</p></dialog>

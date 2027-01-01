@@ -20,6 +20,8 @@ for (const s of L) {
   if (s.next) a.ok(s.deadline && s.next > s.deadline, `${at}: next must be after deadline`); if (s.opens && s.deadline) a.ok(s.opens <= s.deadline, `${at}: opens after it closes`);
   a.ok(s.levels.length && s.levels.every(l => ['bachelor', 'master', 'phd'].includes(l)), `${at}: levels`); for (const f of s.fields || []) a.ok(f in FIELDS, `${at}: field ${f}`);
   if (s.source || s.checked) { a.ok(s.source && real(s.checked), `${at}: source and checked go together`); for (const u of [s.source].flat()) a.match(u, /^https:\/\/\S+$/, `${at}: source`); }
+  if (s.englishTiming || s.englishSource) { a.ok(['apply', 'enrol', 'none', 'unknown'].includes(s.englishTiming) && real(s.englishChecked), `${at}: englishTiming`);
+    a.match(s.englishSource, /^https:\/\/\S+$/, `${at}: englishSource`); if (s.englishTiming !== 'unknown') a.ok(s.englishQuote?.length > 15, `${at}: needs the exact sentence`); if (s.englishTiming === 'enrol') a.ok(s.rules.eng || s.englishLater, `${at}: what score before enrolment?`); }
   if (s.rules.refs !== undefined) a.ok([1, 2, 3].includes(s.rules.refs), `${at}: refs`);
   for (const n of [...(s.rules.workFree || []), ...(s.rules.eng?.degreeIn || [])]) a.ok(WORLD.includes(n), `${at}: ${n}`);
   for (const d of s.docs) a.ok(DOCS.includes(d), `${at}: paper ${d}`);

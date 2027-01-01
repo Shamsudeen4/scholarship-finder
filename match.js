@@ -51,6 +51,15 @@ function checkEnglish(e, p) {
   return ['fix', `You need ${need}.${parts}` + (e.moi === false && p.taught ? ' An English proficiency letter is not accepted.' : ''), 'test'];
 }
 
+// When the score is needed, from `englishTiming`. 'enrol': the student can apply first, so a missing score is for later and never counts as missing.
+const LATER = 'Apply now, IELTS later', ASK_LATER = 'Ask the school if you can send IELTS later.';
+const laterText = s => s.englishLater || `You can apply now without IELTS. If admitted, you need ${englishNeed(s.rules.eng || {}) || 'an English score'} before you enrol.`;
+function englishFor(s, p) {
+  const e = s.rules.eng; if (!e) return s.englishTiming === 'enrol' ? ['later', laterText(s), 'test'] : ['ask', 'Check which English proof is accepted.', 'unknown'];
+  const r = checkEnglish(e, p); if (r[0] !== 'fix' || r[2] !== 'test') return r;
+  return s.englishTiming === 'enrol' ? ['later', laterText(s), 'test'] : s.englishTiming === 'unknown' ? ['fix', `${r[1]} ${ASK_LATER}`, 'test'] : r;
+}
+
 const AREA = { maths:'maths and statistics', computing:'computer science', natural:'natural sciences', health:'health or nutrition', mechanics:'mechanics, heat and fluids', economics:'economics', data:'maths, statistics and computer science', physics:'physics', electrical:'electronics or information technology' };
 const PARTS = { natural: ['physics', 'chemistry', 'biology'], data: ['maths', 'computing'] };
 const TOPIC = { algebra:'linear algebra', calculus:'calculus', statistics:'statistics and probability', discrete:'discrete maths', programming:'programming', algorithms:'algorithms and data structures', theory:'theory of computing', architecture:'computer architecture', networks:'computer networks', software:'software engineering', databases:'databases', maths:'maths' };
@@ -102,9 +111,9 @@ function match(s, p) {
   if (r.courses) add(...checkCourses(r, p));
   if (r.workFree?.includes(p.nat)) add('ask', 'They set no minimum hours of work for your country, but you must show proof of the work you have done.');
   else if (r.work) { const h = (p.years || 0) * 1800; h >= r.work ? add('ok', `You have enough work experience (${r.work.toLocaleString('en')} hours).`) : add('no', `Needs ${r.work.toLocaleString('en')} hours of work experience, about ${(r.work / 1800).toFixed(1)} years full time.`); }
-  const english = r.eng ? checkEnglish(r.eng, p) : ['ask', 'Check which English proof is accepted.', 'unknown'];
+  const english = englishFor(s, p);
   // Without a rule, say so once: often `ask` already mentions it
-  if (r.eng || !(s.ask || []).some(t => /english|ielts|toefl|language/i.test(t))) add(...english.slice(0, 2));
+  if (r.eng || s.englishTiming === 'enrol' || !(s.ask || []).some(t => /english|ielts|toefl|language/i.test(t))) add(...english.slice(0, 2));
   if (r.gre === false) add('ok', 'GRE is not required.');
   if (r.gre === 'outside-europe') p.gre ? add('ok', 'You have a GRE score. There is no minimum.') : p.studied === 'europe' ? add('ok', 'GRE is not needed with a European degree.') : add('fix', 'Take the GRE. It is needed for degrees from outside Europe, with no minimum score.');
   const need = refsFor(s), have = refsOf(p);
@@ -115,7 +124,7 @@ function match(s, p) {
   const status = ['no', 'fix', 'ask'].find(k => c.some(x => x.state === k)) || 'ready';
   // How English could be proved without any test score
   const route = r.eng ? checkEnglish(r.eng, { ...p, ielts: 0, toefl: 0, toefl6: 0 })[2] : 'unknown';
-  return { status, checks: c, route, english: englishLabel(english, r.eng, p), noIelts: ['letter', 'degree', 'waec', 'exempt', 'none'].includes(route) };
+  return { status, checks: c, route, english: english[0] === 'later' ? 'English score needed before you enrol, not to apply' : englishLabel(english, r.eng, p), scoreLater: english[0] === 'later', noIelts: ['letter', 'degree', 'waec', 'exempt', 'none'].includes(route) };
 }
 
 // Search that forgives small spelling mistakes. Close spellings are used only when nothing matches exactly.
@@ -158,7 +167,7 @@ function bookmarks(list, ids, p, now) {
 const REMIND = [[7, '1 week left'], [3, '3 days left'], [0, 'Last day']];
 // Each dated step has its own reminders, and one on the day it opens.
 const before = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d - n)).toISOString().slice(0, 10).replace(/-/g, ''); };
-const reminders = x => (x.parts || parts(x.s)).filter(t => !t.done && t.days >= 0).flatMap(t => { const what = t.name ? `${t.name}, ${x.s.name}` : `${x.s.name}, ${x.s.uni}`, id = t.name ? `p${t.i}-` : '', info = `${t.name ? t.name + ' closes' : 'Deadline'}: ${t.closes}${t.time ? ', ' + t.time : ''}. Check the official page and apply: ${x.s.url}`;
+const reminders = x => (x.parts || parts(x.s)).filter(t => !t.done && t.days >= 0).flatMap(t => { const what = t.name ? `${t.name}, ${x.s.name}` : `${x.s.name}, ${x.s.uni}`, id = t.name ? `p${t.i}-` : '', info = `${t.name ? t.name + ' closes' : 'Deadline'}: ${t.closes}${t.time ? ', ' + t.time : ''}. ${x.s.englishTiming === 'enrol' ? `${LATER}: ${laterText(x.s)} ` : ''}Check the official page and apply: ${x.s.url}`;
   return [...(t.name && t.wait > 0 ? [{ n: 'open', uid: id + 'open', title: `Opens today: ${what}`, day: before(t.opens, 0), info }] : []),
     ...REMIND.filter(([n]) => t.days > n || (n === 0 && t.days === 0)).map(([n, label]) => ({ n, uid: id + n, title: `${label}: ${what}`, day: before(t.closes, n), info }))]; }).sort((a, b) => a.day.localeCompare(b.day));
 
@@ -171,6 +180,15 @@ function calendar(items, now = new Date()) {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Scholarship finder//EN', ...events, 'END:VCALENDAR', ''].map(fold).join('\r\n');
 }
 const googleLink = x => { const r = reminders(x)[0]; return r && 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: r.title, dates: `${r.day}T090000/${r.day}T093000`, details: r.info }); };
+
+// How much a scholarship pays, from its own money line: 3 tuition and living costs, 2 one of them in full, 1 a part or not known, 0 no confirmed funding
+function fundLevel(s) {
+  const t = s.money; if (!s.funded) return 0; if (/partial|part of|based on need|not (confirmed|published)|towards|off (tuition|first)|for (some|the 5)|not covered/i.test(t)) return /not covered/i.test(t) ? 2 : 1;
+  const fees = /tuition|no tuition|fee/i.test(t), live = /living|month|semester|stipend|housing|salary|rupees|a year/i.test(t); if (/ or both| or a full/i.test(t)) return 2; return /full scholarship|full tuition and (living|support)/i.test(t) || (fees && live) ? 3 : fees || live ? 2 : 1;
+}
+// The three ways to sort. Each one falls back to the nearest deadline.
+const sortBy = (l, how) => { const open = x => x.checks.filter(c => !['ok', 'later'].includes(c.state)).length, due = (a, b) => (a.days ?? 9999) - (b.days ?? 9999), rank = x => ['ready', 'ask', 'fix', 'no'].indexOf(x.status);
+  return [...l].sort(how === 'date' ? due : how === 'fund' ? (a, b) => fundLevel(b.s) - fundLevel(a.s) || due(a, b) : (a, b) => rank(a) - rank(b) || open(a) - open(b) || due(a, b)); };
 
 function search(list, p, now) {
   return list.filter(s => s.levels.includes(p.level) && (!s.fields || s.fields.includes(p.field)) && p.countries.includes(s.country))
@@ -205,4 +223,4 @@ function readGrade(text) {
   if (!m) return null;
   return { grade: +m[1], best: m[2] ? 100 : m[3] ? +m[3] : null };
 }
-if (typeof module !== 'undefined') module.exports = { whatIf, bestMoves, finder, checkEnglish, englishNeed, checkToefl, refsFor, refsOf, gradeProblem, germanGrade, percent, match, search, bookmarks, current, parts, reminders, calendar, googleLink, readGrade, daysLeft };
+if (typeof module !== 'undefined') module.exports = { LATER, laterText, englishFor, fundLevel, sortBy, whatIf, bestMoves, finder, checkEnglish, englishNeed, checkToefl, refsFor, refsOf, gradeProblem, germanGrade, percent, match, search, bookmarks, current, parts, reminders, calendar, googleLink, readGrade, daysLeft };

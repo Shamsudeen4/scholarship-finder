@@ -168,6 +168,25 @@ function search(list, p, now) {
     .filter(x => x.days === null || x.days >= 0).sort((a, b) => (a.days ?? 9999) - (b.days ?? 9999));
 }
 
+// What if? The same search, run with and without a change. opened: was ruled out or missing something, now ready or likely.
+// ready: was likely, now ready. closer: still missing something, but less than before. Nothing is saved here.
+const can = x => ['ready', 'ask'].includes(x.status), lacks = x => x.checks.filter(c => c.state === 'fix' || c.state === 'no');
+function whatIf(list, p, change, now, was) {
+  was ||= new Map(search(list, p, now).map(x => [x.s.id, x])); const out = { opened: [], ready: [], closer: [] };
+  for (const x of search(list, { ...p, ...change, docs: { ...p.docs, ...change.docs } }, now)) { const b = was.get(x.s.id); if (!b) continue;
+    const solved = lacks(b).filter(c => !x.checks.some(y => y.text === c.text && y.state === c.state)).map(c => c.text), hit = { ...x, solved };
+    if (can(x) && !can(b)) out.opened.push(hit); else if (x.status === 'ready' && b.status === 'ask') out.ready.push(hit); else if (lacks(x).length < lacks(b).length) out.closer.push(hit); }
+  return out;
+}
+// The single changes that open the most. For each kind, the smallest step that gives most of what that kind can give.
+function bestMoves(list, p, now) {
+  const was = new Map(search(list, p, now).map(x => [x.s.id, x])), n = c => whatIf(list, p, c, now, was).opened.length, up = p.best > p.pass ? 1 : -1, range = Math.abs(p.best - p.pass), unit = range > 20 ? 1 : .1, moves = [];
+  const grades = Number.isFinite(p.grade) && range ? Array.from({ length: 20 }, (_, i) => +(Math.round((p.grade + up * (i + 1) * range / 20) / unit) * unit).toFixed(2)).filter((g, i, l) => l.indexOf(g) === i && (g - p.grade) * up > 0 && (p.best - g) * up >= 0) : [];
+  const kinds = [[6, 6.5, 7, 7.5, 8].filter(x => x > (p.ielts || 0)).map(ielts => ({ ielts })), grades.map(grade => ({ grade })), [1, 2, 3].filter(x => x > refsOf(p)).map(refs => ({ refs })), [1, 2, 3, 5].filter(x => x > (p.years || 0)).map(years => ({ years })), ...Object.keys(DOCS).filter(d => !p.docs[d] && d !== 'waec').map(d => [{ docs: { [d]: true } }])];
+  for (const k of kinds) { const all = k.map(c => [c, n(c)]), top = Math.max(0, ...all.map(x => x[1])), pick = top && all.find(x => x[1] >= top * .6); if (pick) moves.push({ change: pick[0], n: pick[1], opened: whatIf(list, p, pick[0], now, was).opened }); }
+  return moves.sort((a, b) => b.n - a.n);
+}
+
 // Finds "CGPA: 4.21 / 5.00" style grades in transcript text.
 function readGrade(text) {
   const t = text.replace(/\s+/g, ' ');
@@ -175,4 +194,4 @@ function readGrade(text) {
   if (!m) return null;
   return { grade: +m[1], best: m[2] ? 100 : m[3] ? +m[3] : null };
 }
-if (typeof module !== 'undefined') module.exports = { finder, checkEnglish, englishNeed, checkToefl, refsFor, refsOf, gradeProblem, germanGrade, percent, match, search, bookmarks, current, reminders, calendar, googleLink, readGrade, daysLeft };
+if (typeof module !== 'undefined') module.exports = { whatIf, bestMoves, finder, checkEnglish, englishNeed, checkToefl, refsFor, refsOf, gradeProblem, germanGrade, percent, match, search, bookmarks, current, reminders, calendar, googleLink, readGrade, daysLeft };

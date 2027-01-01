@@ -6,7 +6,7 @@ const NAMES = { ready:'You can apply', ask:'Likely, confirm first', fix:'Somethi
 const KEYS = { ok:'Met', ask:'Confirm', fix:'Missing', no:'Not met' };
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const opts = o => Object.entries(o).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
-const PAGES = ['home', 'profile', 'matches', 'bookmarks', 'account'], STEPS = ['Places', 'Studies', 'About you', 'Papers'];
+const PAGES = ['home', 'profile', 'matches', 'whatif', 'bookmarks', 'account'], STEPS = ['Places', 'Studies', 'About you', 'Papers'];
 const FLAGS = { Mexico:'mx', Brazil:'br', Chile:'cl', Argentina:'ar', France:'fr', Switzerland:'ch', Netherlands:'nl', Belgium:'be', Ireland:'ie', Denmark:'dk', Finland:'fi', 'Hong Kong':'hk', Taiwan:'tw', India:'in', Indonesia:'id', Malaysia:'my', Thailand:'th', Germany:'de', Hungary:'hu', Sweden:'se', 'Türkiye':'tr', 'Europe (several countries)':'eu', 'United Kingdom':'gb', 'United States':'us', Canada:'ca', Italy:'it', 'Saudi Arabia':'sa', Qatar:'qa', 'United Arab Emirates':'ae', China:'cn', Singapore:'sg', 'South Korea':'kr', Japan:'jp', Australia:'au', 'New Zealand':'nz', Rwanda:'rw', 'South Africa':'za', Cameroon:'cm', Egypt:'eg', Mauritius:'mu', Ghana:'gh', Uganda:'ug', 'Africa (several countries)':'africa' };
 // Europe and Africa have a union flag. The others have none, so they show the flags of the countries listed.
 const REGIONS = { 'North America':0, 'South America':0, 'Europe':'eu', 'Africa':'africa', 'Middle East':0, 'Asia':0, 'Oceania':0 };
@@ -141,7 +141,7 @@ function draw() {
   const count = (l, k) => l.filter(x => !x.later && x.status === k).length, live = count(all, 'ready') + count(all, 'ask');
   $('view').innerHTML = p.countries.filter(c => FLAGS[c]).map(c => img(FLAGS[c])).join('');
   $('liveN').textContent = live; $('liveT').textContent = `${live === 1 ? 'scholarship or course you' : 'scholarships and courses you'} can apply to, or likely can`;
-  home(all, live, p);
+  home(all, live, p); if (page === 'whatif') drawWhatIf(p);
   const regions = [...new Set(all.map(x => x.s.region))].filter(r => r !== 'Nationwide').sort(), r0 = $('region').value;
   $('region').innerHTML = '<option value="">All states and regions</option>' + regions.map(r => `<option>${r}</option>`).join('');
   $('region').value = regions.includes(r0) ? r0 : '';
@@ -227,14 +227,59 @@ function home(all, live, p) {
   const free = all.filter(x => x.noIelts && x.status !== 'no').sort((a, b) => a.later - b.later || (a.status === 'fix') - (b.status === 'fix')).slice(0, 5);
   $('freeT').textContent = free.length ? `${touched ? 'You' : 'This student'} can prove English another way here.` : 'None found for these details. Add an English proficiency letter if your school was taught in English.';
   $('free').innerHTML = free.map(x => `<li><button type="button" data-find="${x.s.id}">${flagOf(x.s)}<span><b>${esc(x.s.name)}</b><small>${esc(x.s.uni)}</small></span><i>${icon('go')}</i></button></li>`).join('');
+  const tip = page === 'home' && topMoves(p)[0]; $('tip').hidden = !tip; if (tip) $('tip').innerHTML = `<b>+${tip.n}</b><span><strong>What if? ${esc(wiWords(tip.change, p))} and unlock ${some(tip.opened)}.</strong><small>See which ones, or try another change.</small></span>${icon('next')}`;
   $('chipT').textContent = `${$('level').selectedOptions[0].text}, ${FIELDS[p.field]}`;
 }
+
+// What if? Changes live here only, until the student saves them
+const WI = { ielts: 0, grade: null, refs: null, years: null, docs: {} }; let wi = structuredClone(WI), movesKey = '', moves = [];
+// Some entries are courses without confirmed money, so they are counted apart
+const some = l => { const f = l.filter(x => x.s.funded).length, o = l.length - f, w = (n, t) => `${n} ${t}${n === 1 ? '' : 's'}`; return [f && `${f} more ${f === 1 ? 'scholarship' : 'scholarships'}`, o && (f ? w(o, 'course') : `${o} more ${o === 1 ? 'course' : 'courses'}`)].filter(Boolean).join(' and '); }, nth = n => n === 1 ? 'a referee' : n === 2 ? 'a second referee' : 'a third referee';
+const wiChange = c => ({ ...(c.ielts && { ielts: c.ielts }), ...(c.grade != null && { grade: c.grade }), ...(c.refs != null && { refs: c.refs }), ...(c.years != null && { years: c.years }), ...(c.docs && Object.keys(c.docs).length && { docs: c.docs }) });
+const DO = { transcript: 'get your transcript', degree: 'get your degree certificate', passport: 'get a passport', cv: 'write your CV', motivation: 'write a motivation letter', moi: 'get an English proficiency letter', waec: 'add your WAEC or NECO English' };
+function wiWords(c, p, list) {
+  const l = [c.ielts && `get IELTS ${c.ielts}`, c.grade != null && `${(c.grade - p.grade) * (p.best - p.pass) < 0 ? 'have' : 'reach'} a grade of ${c.grade}`, c.refs != null && (c.refs === refsOf(p) + 1 ? `find ${nth(c.refs)}` : `have ${c.refs} referees`), c.years != null && `have ${c.years} ${c.years === 1 ? 'year' : 'years'} of work`, ...Object.keys(c.docs || {}).map(d => DO[d])].filter(Boolean);
+  const t = l.length > 1 && !list ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l.join(', '); return t && t[0].toUpperCase() + t.slice(1);
+}
+const openList = () => PROGRAMMES.filter(s => !applied(s.id));
+const topMoves = p => { const key = JSON.stringify([p, Object.keys(plans).filter(applied), TODAY()]); if (key !== movesKey) { movesKey = key; moves = bestMoves(openList(), p); } return moves; };
+const sameMove = m => JSON.stringify(wiChange(m)) === JSON.stringify(wiChange(wi));
+function drawWhatIf(p) {
+  const best = topMoves(p).slice(0, 5), c = wiChange(wi), any = Object.keys(c).length > 0;
+  $('wiSample').hidden = touched;
+  $('moves').innerHTML = best.map((m, i) => `<button type="button" id="move-${i}" data-move="${i}" aria-pressed="${sameMove(m.change)}"><span>${esc(wiWords(m.change, p))}</span><b>+${m.n}</b></button>`).join('') || '<p class="soft">No single change opens a new scholarship. Try two changes together below.</p>';
+  const opts = (id, l, none, v) => { const h = `<option value="">${none}</option>` + l.map(([k, t]) => `<option value="${k}">${t}</option>`).join(''); if ($(id).dataset.h !== h) { $(id).innerHTML = h; $(id).dataset.h = h; } $(id).value = v; };
+  opts('wiIelts', [5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9].filter(x => x > p.ielts).map(x => [x, x.toFixed(1)]), p.ielts ? `Now ${p.ielts}` : 'None now', wi.ielts || '');
+  opts('wiRefs', [1, 2, 3].filter(x => x > p.refs).map(x => [x, x === 3 ? '3 or more' : x]), p.refs ? `Now ${p.refs}${p.refs === 3 ? ' or more' : ''}` : 'None now', wi.refs ?? '');
+  $('wiGrade').placeholder = Number.isFinite(p.grade) ? `Now ${p.grade}` : 'For example 3.5'; $('wiYears').placeholder = `Now ${p.years}`;
+  const ds = Object.keys(DOCS).filter(d => !p.docs[d] && (d !== 'waec' || WA.includes(p.nat))).map(d => `<label><input type="checkbox" data-wi-doc="${d}" ${wi.docs[d] ? 'checked' : ''}>${DOCS[d]}</label>`).join(''), had = document.activeElement?.dataset?.wiDoc;
+  if ($('wiDocs').dataset.h !== ds) { $('wiDocs').innerHTML = ds; $('wiDocs').dataset.h = ds; if (had) $('wiDocs').querySelector(`[data-wi-doc="${had}"]`)?.focus(); }
+  const r = any ? whatIf(openList(), p, c) : null, n = r?.opened.length || 0;
+  $('wiN').textContent = r ? `+${n}` : '?';
+  $('wiT').textContent = !r ? 'Pick a change to see what it opens.' : n ? `${wiWords(c, p, n)} and unlock ${some(r.opened)}.` : `${wiWords(c, p)}: this opens nothing new by itself.${r.closer.length ? ` It brings ${r.closer.length} closer, so try one more change with it.` : ''}`;
+  $('wiNote').textContent = c.ielts ? 'We count on every part of the test reaching its minimum too.' : ''; $('wiNote').hidden = !c.ielts;
+  $('wiSave').hidden = !r || !touched; $('wiClear').hidden = !any && $('wiGrade').value === '' && $('wiYears').value === '';
+  const row = x => `<li><button type="button" data-find="${x.s.id}">${flagOf(x.s)}<span><b>${esc(x.s.name)}</b><small>${esc(where(x.s))}</small><small>${esc(x.s.money)}</small>${x.solved.length ? `<small class="solved"><b>This solves:</b> ${esc(x.solved.join(' '))}</small>` : ''}</span><span class="wis"><span class="tag ${x.status}">${can(x) ? x.status === 'ready' ? 'You could apply' : NAMES.ask : NAMES[x.status]}</span><small>${x.later ? 'Opens later' : x.days === null ? 'Open now' : x.days ? `${x.days} ${left(x.days)}` : 'Closes today'}</small></span></button></li>`;
+  const block = (t, d, l) => l.length ? `<section><h2>${t}</h2><p class="soft">${d}</p><ul class="wilist">${l.map(row).join('')}</ul></section>` : '', soon = l => [...l].sort((a, b) => a.later - b.later || (a.days ?? 999) - (b.days ?? 999));
+  $('wiOut').innerHTML = !r ? '' : block(`${n} newly open to you`, 'These are closed to you today, or miss something. With this change they are ready or likely.', soon(r.opened)) + block(`${r.ready.length} move from likely to ready`, 'You would then meet every rule we found.', soon(r.ready)) + block(`${r.closer.length} get closer`, 'One thing less to do, but something is still missing.', soon(r.closer).slice(0, 8));
+}
+$('moves').onclick = e => { const b = e.target.closest('[data-move]'); if (!b) return; const m = moves[b.dataset.move].change, on = sameMove(m); wi = { ...structuredClone(WI), ...(on ? {} : structuredClone(m)) }; wi.docs ||= {}; $('wiGrade').value = wi.grade ?? ''; $('wiYears').value = wi.years ?? ''; $('wiErr').textContent = ''; draw(); $(b.id)?.focus({ preventScroll: true }); if (!on && innerWidth < 760) $('whatif').querySelector('.dark').scrollIntoView({ block: 'nearest' }); };
+$('whatif').addEventListener('input', e => { const d = e.target.dataset.wiDoc, p = profile();
+  if (d) { if (e.target.checked) wi.docs[d] = true; else delete wi.docs[d]; }
+  wi.ielts = +$('wiIelts').value || 0; wi.refs = $('wiRefs').value ? +$('wiRefs').value : null;
+  const g = $('wiGrade'), y = $('wiYears'), gBad = g.validity.badInput || g.value !== '' ? gradeProblem(g.validity.badInput ? NaN : +g.value, p.best, p.pass) : '', yBad = y.validity.badInput || (y.value !== '' && !(+y.value >= 0 && +y.value <= 60)) ? 'Enter 0 or more years, up to 60.' : '';
+  wi.grade = g.value === '' || gBad ? null : +g.value; wi.years = y.value === '' || yBad ? null : +y.value; $('wiErr').textContent = [gBad, yBad].filter(Boolean).join(' ');
+  for (const [el, bad] of [[g, gBad], [y, yBad]]) bad ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid'); draw(); });
+const wiReset = () => { wi = structuredClone(WI); $('wiGrade').value = $('wiYears').value = $('wiErr').textContent = ''; for (const k of ['wiGrade', 'wiYears']) $(k).removeAttribute('aria-invalid'); };
+$('wiClear').onclick = () => { wiReset(); draw(); $('whatif').querySelector('h1').focus(); };
+$('wiSave').onclick = () => { const c = wiChange(wi); if (c.ielts) { $('t-ielts').checked = true; $('ielts').value = c.ielts; } if (c.grade != null) $('grade').value = c.grade; if (c.refs != null) $('refs').value = c.refs; if (c.years != null) $('years').value = c.years; for (const d in c.docs) $('d-' + d).checked = true;
+  wiReset(); change(); toast('<span>Saved to My details. Only keep it if it is true today.</span><div><a class="btn light" href="#profile">Check my details</a></div>'); $('whatif').querySelector('h1').focus(); };
 
 // Pages. The address keeps the page name, so the back button and shared links work.
 function go(to, keep) {
   page = PAGES.includes(to) ? to : 'home';
   for (const id of PAGES) $(id).hidden = id !== page;
-  document.querySelectorAll('nav a').forEach(a => a.hash === '#' + page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.querySelectorAll('nav a').forEach(a => a.hash === '#' + (page === 'whatif' ? 'matches' : page) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (!keep) try { history.pushState(null, '', '#' + page); } catch {}
   // A wrong number left behind goes back to the last right one, so what is shown is what is used
   const wrong = page === 'profile' ? [] : LIMITS.filter(([, w]) => w()); for (const [ids] of wrong) for (const id of ids) $(id).value = good[id] ?? '';

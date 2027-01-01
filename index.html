@@ -53,6 +53,7 @@
 <path d="M236 214v-12" stroke="#0f172a" stroke-width="6"/><circle cx="236" cy="184" r="20" fill="#3f86c9"/><path fill="#7fc08a" d="M222 172q12-10 20-2-2 12-12 12-8 0-8-10zM238 188q12-4 14 2-4 10-12 12-6-6-2-14z"/><path fill="#0f172a" d="M10 214h260v8H10z"/></svg></div>
 <div class="next"><p class="k">Closing next</p><div id="slide" aria-live="polite"></div><button type="button" id="more" aria-label="Show the next deadline"><svg aria-hidden="true"><use href="#i-next"/></svg></button></div></div>
 <div class="h"><h2 id="mineH"></h2><a href="#matches">See all</a></div><div class="cards" id="mine"></div>
+<a class="tip" id="tip" href="#whatif" hidden></a>
 <div class="low"><div class="panel"><h2>Where do you want to study?</h2><p class="soft">Pick a part of the world to see its scholarships.</p><div class="dest" id="dest"></div></div>
 <div class="panel"><h2>No IELTS needed</h2><p class="soft" id="freeT"></p><ul class="free" id="free"></ul></div></div>
 </section>
@@ -100,11 +101,20 @@
 <aside class="dark"><div id="view" aria-hidden="true"></div><div role="status"><p class="big" id="liveN"></p><p id="liveT"></p></div><a class="btn light" href="#matches">See my matches</a></aside></div></section>
 
 <section class="page" id="matches" hidden><div>
-<h1 tabindex="-1" id="head" aria-live="polite"></h1><p class="soft" id="sub"></p>
+<div class="headrow"><h1 tabindex="-1" id="head" aria-live="polite"></h1><a class="btn line" href="#whatif">What if?</a></div><p class="soft" id="sub"></p>
 <p class="note" id="example">These results are for an example student. <a href="#profile">Enter my details</a></p>
 <p class="row" id="one" hidden><a class="btn" href="#matches">See all my matches</a><a class="btn line" href="#profile">Enter my details</a></p>
-<div id="filters"><button type="button" class="btn line" id="filtB" aria-expanded="false" aria-controls="filt"></button><div class="filt" id="filt"><select id="place" aria-label="Part of the world"></select><select id="region" aria-label="State or region"></select><select id="fund" aria-label="Funding"><option value="">All programmes</option><option value="1">Scholarships only</option></select><select id="noielts" aria-label="IELTS"><option value="">With or without IELTS</option><option value="1">No IELTS needed for me</option></select></div>
+<div id="filters"><div class="frow"><button type="button" class="btn line" id="filtB" aria-expanded="false" aria-controls="filt"></button><a class="btn line" href="#whatif">What if?</a></div><div class="filt" id="filt"><select id="place" aria-label="Part of the world"></select><select id="region" aria-label="State or region"></select><select id="fund" aria-label="Funding"><option value="">All programmes</option><option value="1">Scholarships only</option></select><select id="noielts" aria-label="IELTS"><option value="">With or without IELTS</option><option value="1">No IELTS needed for me</option></select></div>
 <div class="tabs" id="tabs"></div></div><div class="list" id="list"></div><p class="soft small" id="foot"></p></div></section>
+
+<section class="page" id="whatif" hidden><div>
+<h1 tabindex="-1">What if?</h1><p class="soft">Try a change and see what it opens. Your saved details stay as they are.</p>
+<p class="note" id="wiSample">This uses an example student. <a href="#profile">Enter my details</a></p>
+<div class="two wi"><div class="panel"><h2>Changes that open the most</h2><div class="moves" id="moves"></div>
+<h2>Or try your own</h2><div class="wigrid"><label class="f">IELTS score<select id="wiIelts"></select></label><label class="f">Grade<input id="wiGrade" type="number" inputmode="decimal" step="0.01" min="0" aria-describedby="wiErr"></label><label class="f">Referees<select id="wiRefs"></select></label><label class="f">Years of full-time work<input id="wiYears" type="number" inputmode="decimal" step="0.5" min="0" max="60"></label></div><p class="err" id="wiErr" role="status"></p>
+<div class="ticks" id="wiDocs"></div></div>
+<aside class="dark"><div role="status"><p class="big" id="wiN"></p><p id="wiT"></p></div><p id="wiNote"></p><button type="button" class="btn light" id="wiSave">Save to my details</button><button type="button" class="btn ghost" id="wiClear">Start again</button></aside></div>
+<div id="wiOut"></div></div></section>
 
 <section class="page" id="bookmarks" hidden><div>
 <div class="top2"><div><h1 tabindex="-1" id="bHead"></h1><p class="soft" id="bSub"></p></div><button type="button" class="btn line" id="xlsx" hidden><svg aria-hidden="true"><use href="#i-down"/></svg>Download Excel tracker</button></div><p class="note" id="xlsxMsg" role="status"></p>

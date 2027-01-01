@@ -73,4 +73,7 @@ const W=new Set(require('./tests/data-sample.js').WORLD);a.equal(W.size,198);for
 // The two TOEFL scales are never mixed: a 5 on the new scale is not 5 out of 120
 {const e={ielts:6.5,toefl:90,moi:false},q=x=>m.checkToefl(e,x);a.equal(q({toefl:95}),'ok');a.equal(q({toefl:80}),'fix');a.notEqual(q({toefl6:3}),'ok');a.equal(q({toefl6:6}),'ok')}
 a.equal(m.refsOf({docs:{referees:true}}),2);a.equal(m.refsOf({refs:3,docs:{referees:true}}),3);a.equal(m.refsOf({refs:0,docs:{}}),0);
+// What if: every opened entry really changes status, the counts agree with a plain search, and the profile is not touched
+{const q={...p,docs:{transcript:1,degree:1}},keep=JSON.stringify(q),by=x=>new Map(m.search(L,x,now).map(y=>[y.s.id,y.status])),was=by(q);for(const c of [{ielts:7},{grade:3.8},{refs:3},{years:5},{docs:{motivation:true}},{ielts:8,refs:3,docs:{motivation:true,cv:true,passport:true}}]){const is=by({...q,...c,docs:{...q.docs,...c.docs}}),can=s=>s==='ready'||s==='ask',want=[...is].filter(([k,s])=>can(s)&&!can(was.get(k))).map(x=>x[0]).sort(),w=m.whatIf(L,q,c,now);a.deepEqual(w.opened.map(x=>x.s.id).sort(),want);a.ok(w.opened.every(x=>x.solved.length))}
+const b=m.bestMoves(L,q,now);a.ok(b.length&&b.every((x,i)=>x.n>0&&x.n===m.whatIf(L,q,x.change,now).opened.length&&(!i||x.n<=b[i-1].n)));a.equal(JSON.stringify(q),keep)}
 console.log('all passed',L.length,'entries;',m.search(L,p,now).map(x=>x.s.id+':'+x.status).join(' '));

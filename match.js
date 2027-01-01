@@ -54,10 +54,17 @@ function checkEnglish(e, p) {
 // When the score is needed, from `englishTiming`. 'enrol': the student can apply first, so a missing score is for later and never counts as missing.
 const LATER = 'Apply now, IELTS later', ASK_LATER = 'Ask the school if you can send IELTS later.';
 const laterText = s => s.englishLater || `You can apply now without IELTS. If admitted, you need ${englishNeed(s.rules.eng || {}) || 'an English score'} before you enrol.`;
+const dueText = s => s.englishDue || 'You need it when you apply.';
 function englishFor(s, p) {
-  const e = s.rules.eng; if (!e) return s.englishTiming === 'enrol' ? ['later', laterText(s), 'test'] : ['ask', 'Check which English proof is accepted.', 'unknown'];
+  const e = s.rules.eng, t = s.englishTiming, has = p.ielts || p.toefl || p.toefl6;
+  if (t === 'none') return ['ok', 'No English test is needed.', 'none'];
+  // No score is listed: it depends on the course
+  if (!e || !(englishNeed(e) || e.none || e.exempt || e.moi)) {
+    if (t && has) return ['ask', 'You have an English score. Check that it is enough for your course.', 'unknown'];
+    return t === 'enrol' ? ['later', laterText(s), 'test'] : ['ask', t === 'apply' ? `Check which English score your course asks for. ${dueText(s)}` : `Check which English proof is accepted.${t ? ' ' + ASK_LATER : ''}`, 'unknown'];
+  }
   const r = checkEnglish(e, p); if (r[0] !== 'fix' || r[2] !== 'test') return r;
-  return s.englishTiming === 'enrol' ? ['later', laterText(s), 'test'] : s.englishTiming === 'unknown' ? ['fix', `${r[1]} ${ASK_LATER}`, 'test'] : r;
+  return t === 'enrol' ? ['later', laterText(s), 'test'] : t ? ['fix', `${r[1]} ${t === 'unknown' ? ASK_LATER : dueText(s)}`, 'test'] : r;
 }
 
 const AREA = { maths:'maths and statistics', computing:'computer science', natural:'natural sciences', health:'health or nutrition', mechanics:'mechanics, heat and fluids', economics:'economics', data:'maths, statistics and computer science', physics:'physics', electrical:'electronics or information technology' };
@@ -83,6 +90,7 @@ function checkCourses(r, p) {
 
 // The one-line label on a card. It is made from the same result as the rules list, so the two can never disagree.
 function englishLabel([state, , route], e, p) {
+  if (route === 'none' && !e) return 'No English test needed';
   if (!e) return 'English proof to confirm';
   const need = englishNeed(e);
   if (route === 'test') return state === 'ok' ? `Your ${e.ielts && p.ielts >= e.ielts ? 'IELTS' : 'TOEFL'} meets the rule` : state === 'ask' ? 'Your TOEFL score is close: confirm it' : p.ielts || p.toefl || p.toefl6 ? `Your English score is below ${need}` : `${need || 'IELTS or TOEFL'} needed`;
@@ -113,7 +121,7 @@ function match(s, p) {
   else if (r.work) { const h = (p.years || 0) * 1800; h >= r.work ? add('ok', `You have enough work experience (${r.work.toLocaleString('en')} hours).`) : add('no', `Needs ${r.work.toLocaleString('en')} hours of work experience, about ${(r.work / 1800).toFixed(1)} years full time.`); }
   const english = englishFor(s, p);
   // Without a rule, say so once: often `ask` already mentions it
-  if (r.eng || s.englishTiming === 'enrol' || !(s.ask || []).some(t => /english|ielts|toefl|language/i.test(t))) add(...english.slice(0, 2));
+  if (r.eng || s.englishTiming || !(s.ask || []).some(t => /english|ielts|toefl|language/i.test(t))) add(...english.slice(0, 2));
   if (r.gre === false) add('ok', 'GRE is not required.');
   if (r.gre === 'outside-europe') p.gre ? add('ok', 'You have a GRE score. There is no minimum.') : p.studied === 'europe' ? add('ok', 'GRE is not needed with a European degree.') : add('fix', 'Take the GRE. It is needed for degrees from outside Europe, with no minimum score.');
   const need = refsFor(s), have = refsOf(p);
@@ -123,7 +131,7 @@ function match(s, p) {
   for (const a of s.ask || []) add('ask', a);
   const status = ['no', 'fix', 'ask'].find(k => c.some(x => x.state === k)) || 'ready';
   // How English could be proved without any test score
-  const route = r.eng ? checkEnglish(r.eng, { ...p, ielts: 0, toefl: 0, toefl6: 0 })[2] : 'unknown';
+  const route = s.englishTiming === 'none' ? 'none' : r.eng ? checkEnglish(r.eng, { ...p, ielts: 0, toefl: 0, toefl6: 0 })[2] : 'unknown';
   return { status, checks: c, route, english: english[0] === 'later' ? 'English score needed before you enrol, not to apply' : englishLabel(english, r.eng, p), scoreLater: english[0] === 'later', noIelts: ['letter', 'degree', 'waec', 'exempt', 'none'].includes(route) };
 }
 
@@ -167,7 +175,7 @@ function bookmarks(list, ids, p, now) {
 const REMIND = [[7, '1 week left'], [3, '3 days left'], [0, 'Last day']];
 // Each dated step has its own reminders, and one on the day it opens.
 const before = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d - n)).toISOString().slice(0, 10).replace(/-/g, ''); };
-const reminders = x => (x.parts || parts(x.s)).filter(t => !t.done && t.days >= 0).flatMap(t => { const what = t.name ? `${t.name}, ${x.s.name}` : `${x.s.name}, ${x.s.uni}`, id = t.name ? `p${t.i}-` : '', info = `${t.name ? t.name + ' closes' : 'Deadline'}: ${t.closes}${t.time ? ', ' + t.time : ''}. ${x.s.englishTiming === 'enrol' ? `${LATER}: ${laterText(x.s)} ` : ''}Check the official page and apply: ${x.s.url}`;
+const reminders = x => (x.parts || parts(x.s)).filter(t => !t.done && t.days >= 0).flatMap(t => { const what = t.name ? `${t.name}, ${x.s.name}` : `${x.s.name}, ${x.s.uni}`, id = t.name ? `p${t.i}-` : '', info = `${t.name ? t.name + ' closes' : 'Deadline'}: ${t.closes}${t.time ? ', ' + t.time : ''}. ${x.s.englishTiming === 'enrol' && !/IELTS|English/.test(t.name || '') ? `${LATER}: ${laterText(x.s)} ` : ''}Check the official page and apply: ${x.s.url}`;
   return [...(t.name && t.wait > 0 ? [{ n: 'open', uid: id + 'open', title: `Opens today: ${what}`, day: before(t.opens, 0), info }] : []),
     ...REMIND.filter(([n]) => t.days > n || (n === 0 && t.days === 0)).map(([n, label]) => ({ n, uid: id + n, title: `${label}: ${what}`, day: before(t.closes, n), info }))]; }).sort((a, b) => a.day.localeCompare(b.day));
 

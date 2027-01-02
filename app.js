@@ -235,7 +235,7 @@ function draw() {
   $('sub').textContent = q && !good && found ? 'Found, but not one you can apply to yet. See why below.' : n('ready') ? `You meet every rule we found for ${n('ready')}.${n('ask') ? ` ${n('ask')} more ${n('ask') === 1 ? 'looks' : 'look'} possible, with details to confirm.` : ''}` : n('ask') ? 'Open “Rules” on the first one, and confirm its open points on the official page.' : 'See “What if?” for the change that opens the most, or try more places.';
   if (!known) { $('head').textContent = `${found} ${noun(found)} to browse`; $('sub').textContent = { date: 'Nearest deadline first.', fund: 'Full funding first. Where the amount is not confirmed, it comes later.' }[$('sort').value]; }
   $('tell').hidden = !!find || (known && !offer);
-  $('tell').innerHTML = known ? '<p>These details are only on this device. <a href="#account">Create an account to save these</a></p>' : `<p>${touched && need.length ? `Almost there. To see which ones fit you, add ${esc(listed(need.map(n => n[1])))}.` : 'Add your details to see which ones fit you.'}</p><a class="btn" href="#profile">Add my details</a>`;
+  $('tell').innerHTML = known ? '<p>These details are only on this device. <a href="#account" data-new="1">Create an account to save these</a></p>' : `<p>${touched && need.length ? `Almost there. To see which ones fit you, add ${esc(listed(need.map(n => n[1])))}.` : 'Add your details to see which ones fit you.'}</p><a class="btn" href="#profile">Add my details</a>`;
   if (known && good && $('sort').value === 'fund') $('sub').textContent += ' Full funding comes first. Where the amount is not confirmed, it comes later.';
   if (close && found) $('sub').textContent = `No exact match for “${q}”, so these are close spellings. ` + $('sub').textContent;
   const on = ['country', 'noielts'].filter(id => $(id).value).length + ($('place').value !== 'all') + (tab !== 'open'); $('filtB').textContent = on ? `Filters (${on} on)` : 'Filters';
@@ -276,11 +276,13 @@ function draw() {
   // Account
   $('join').hidden = !!user; $('member').hidden = !user; $('offline').hidden = online;
   $('other').hidden = !user || !read('-other');
+  $('joinH').textContent = joinNew ? 'Create your account' : 'Sign in'; $('nameBox').hidden = $('newTip').hidden = !joinNew; $('forgot').hidden = joinNew; $('newName').required = joinNew; $('pw').autocomplete = joinNew ? 'new-password' : 'current-password';
+  $('joinGo').textContent = joinNew ? 'Create account' : 'Sign in'; $('swapT').textContent = joinNew ? 'Already have an account?' : 'New here?'; $('swap').textContent = joinNew ? 'Sign in' : 'Create an account';
   $('navAcc').textContent = user ? 'Account' : 'Sign in';
-  $('chipN').textContent = demo ? 'Example student' : user ? user.email.split('@')[0] : touched ? 'My details' : 'Sign in';
+  $('chipN').textContent = demo ? 'Example student' : user ? user.name || 'My account' : touched ? 'My details' : 'Sign in';
   $('chipN').closest('a').hash = demo || user || touched ? '#profile' : '#account'; $('chipT').textContent = known ? `${$('level').selectedOptions[0].text}, ${FIELDS[p.field]}` : user || touched ? 'Add your details' : ''; $('chipT').hidden = !$('chipT').textContent; $('chipN').closest('a').classList.toggle('guest', !demo && !user && !touched);
   $('chipN').closest('a').setAttribute('aria-label', [$('chipN').textContent, $('chipT').textContent].filter(Boolean).join(': '));
-  $('face').innerHTML = user && !demo ? esc(user.email[0].toUpperCase()) : icon('account');
+  $('face').innerHTML = user?.name && !demo ? esc([...user.name][0].toUpperCase()) : icon('account');
   $('nudgeT').textContent = user ? user.remind ? 'On. We email you before your bookmarks close.' : 'Off. Turn them on so you never miss a date.' : 'Sign in and we email you before your bookmarks close.';
   $('nudgeB').textContent = user ? 'Open my account' : 'Sign in';
   $('bell').classList.toggle('on', soon.length > 0); $('bell').setAttribute('aria-label', soon.length ? `Upcoming deadlines: ${soon.length} of your bookmarks ${soon.length === 1 ? 'closes' : 'close'} in less than 7 days` : 'Upcoming deadlines');
@@ -558,10 +560,11 @@ function demoOff() {
   if (!demo) return; const back = read('') || real; demo = false; real = null; demoFlag(false); recallTyped();
   show(back); toStep(0); fresh(); draw(); if (user) refresh();
 }
+let joinNew = false; // Creating an account, instead of signing in
 // The account's copy is used, unless this device has changes that were not sent yet
 function welcome(u) {
   if (demo) { demoOff(); welcome(u); return demoOn(); }
-  const who = owner(), { saved: _, ...here } = state(), there = u.details; user = u; write('-owner', u.email);
+  const who = owner(), { saved: _, ...here } = state(), there = u.details; user = u; write('-owner', u.email); if (document.activeElement !== $('myName')) $('myName').value = u.name;
   if (who && who !== u.email) { forgetTyped(); flag(false); write('-other'); show({ ...JSON.parse(blank), ...there, saved: u.saved }); }
   else if (who && unsent()) { saved = [...new Set([...u.saved, ...saved])]; plans = { ...there?.plans, ...plans }; push(); }
   else if (there) { const first = !who; if (first && here.touched && filled(here) && filled(there) && !same(here, there)) write('-other', here);
@@ -583,7 +586,7 @@ async function connect() {
   const link = /^#login-([\w-]{43})$/.exec(location.hash);
   if (link) { demoOff(); history.replaceState(null, '', location.pathname + '#account'); go('account', true); }
   try {
-    if (link) try { const d = await api('POST', 'verify', { token: link[1], saved: owner() ? [] : saved }); welcome(d.user); note(d.user.hasPassword ? 'You are signed in.' : 'You are signed in. Now choose a password, so you will not need an email next time.'); } catch (e) { note(e.message); }
+    if (link) try { const key = read('-join'), d = await api('POST', 'verify', { token: link[1], saved: owner() ? [] : saved, key: key || undefined }); write('-join'); welcome(d.user); note(d.user.hasPassword ? d.made ? `Welcome, ${d.user.name}. Your account is ready.` : key ? 'This email already had an account, so we signed you in.' : 'You are signed in.' : 'You are signed in. Now choose a password, so you will not need an email next time.'); } catch (e) { note(e.message); }
     if (!user) { const d = await api('GET', 'account'); if (d.user) welcome(d.user); }
     online = true;
   } catch { online = false; }
@@ -594,10 +597,18 @@ addEventListener('hashchange', () => { if (location.hash.startsWith('#login-')) 
 const typed = () => $('email').value.trim().toLowerCase(), hand = () => owner() && owner() !== typed() ? [] : saved;
 const OFF = 'Sign-in is not switched on here yet.';
 $('joinForm').addEventListener('submit', async e => { e.preventDefault(); if (!online) return note(OFF); demoOff();
+  if (joinNew) { const name = $('newName').value.trim(); if (!name) { note('Enter your name.'); return $('newName').focus(); } if ($('pw').value.length < 8) { note('Choose a password with at least 8 characters.'); return $('pw').focus(); }
+    $('joinGo').disabled = true; note('Sending…');
+    try { const d = await api('POST', 'login', { email: typed(), name, password: $('pw').value, saved: hand() }); write('-join', d.key); $('pw').value = ''; note(`Almost done. We sent a link to ${typed()}. Open it on this device to finish. If it is not there, look in spam.`); } catch (x) { note(x.message); }
+    return $('joinGo').disabled = false; }
   if (!$('pw').value) { note('Enter your password. If you do not have one yet, choose “Email me a link”.'); return $('pw').focus(); }
   $('joinGo').disabled = true; note('Signing in…');
   try { const d = await api('POST', 'signin', { email: typed(), password: $('pw').value, saved: hand() }); $('pw').value = ''; welcome(d.user); note('You are signed in.'); draw(); $('member').querySelector('h1').focus(); } catch (x) { note(x.message); }
   $('joinGo').disabled = false; });
+$('swap').onclick = () => { joinNew = !joinNew; $('pw').value = ''; note(''); draw(); $(joinNew ? 'newName' : 'email').focus(); };
+document.addEventListener('click', e => { const a = e.target.closest?.('a[href="#account"]'), want = !!a?.dataset.new; if (a && want !== joinNew) { joinNew = want; draw(); } });
+$('nameForm').addEventListener('submit', async e => { e.preventDefault(); const name = $('myName').value.trim(); if (!name) return note('Enter your name.'); $('nameGo').disabled = true;
+  try { user = (await api('PUT', 'account', { name })).user; $('myName').value = user.name; note('Your name is saved.'); } catch (x) { note(x.message); lost(x); } $('nameGo').disabled = false; draw(); });
 $('linkGo').onclick = async () => { if (!online) return note(OFF); if (!$('email').reportValidity()) return; demoOff(); $('linkGo').disabled = true; note('Sending…');
   try { await api('POST', 'login', { email: typed(), saved: hand() }); note('Check your email and open the link. If it is not there, look in spam.'); } catch (x) { note(x.message); }
   $('linkGo').disabled = false; };
@@ -608,7 +619,7 @@ $('pwForm').addEventListener('submit', async e => { e.preventDefault(); $('pwGo'
 $('mailOn').onchange = async () => { try { user = (await api('PUT', 'account', { remind: $('mailOn').checked })).user; note(user.remind ? 'Email reminders are on.' : 'Email reminders are off.'); } catch (x) { note(x.message); lost(x); } draw(); };
 $('signOut').onclick = async () => { demoOff(); try { if (unsent()) { await save(); if (unsent()) throw new Error('Your last changes are not saved yet, so you are still signed in. Check your internet and try again.'); } await api('POST', 'account'); user = null; flag(false); write('-owner'); write('-other'); show(JSON.parse(blank)); store(); forgetTyped(); forgetLook(); note('You are signed out. Your details are safe in your account.'); } catch (x) { note(x.message); } draw(); };
 let wipeSure = false;
-$('wipe').onclick = async () => { demoOff(); if (!wipeSure) { wipeSure = true; $('wipe').textContent = 'Yes, delete it'; return note('This deletes your email, bookmarks, details and plans from our server. Tap again to confirm.'); }
+$('wipe').onclick = async () => { demoOff(); if (!wipeSure) { wipeSure = true; $('wipe').textContent = 'Yes, delete it'; return note('This deletes your name, email, bookmarks, details and plans from our server. Tap again to confirm.'); }
   try { clearTimeout(timer); timer = null; await api('DELETE', 'account'); user = null; flag(false); write('-owner'); write('-other'); note('Your account is deleted. What is on this device stays here.'); } catch (x) { note(x.message); }
   wipeSure = false; $('wipe').textContent = 'Delete my account'; draw(); };
 
@@ -669,7 +680,7 @@ const TYPED = KEY + '-letter'; let typedL; const recallTyped = () => { typedL = 
 const keepTyped = () => { typedL = { did: $('lDid').value, goal: $('lGoal').value, why: { ...typedL.why, [letterOf.id]: $('lWhy').value } }; if (!demo) try { sessionStorage.setItem(TYPED, JSON.stringify(typedL)); } catch {} };
 const forgetTyped = () => { typedL = { why: {} }; for (const k of ['lWhy', 'lDid', 'lGoal', 'rText']) $(k).value = ''; try { sessionStorage.removeItem(TYPED); } catch {} };
 // Signing out also clears the name, the search and what was open
-const forgetLook = () => { $('joinForm').reset(); $('who').textContent = ''; $('pwUser').value = ''; $('pwForm').reset(); for (const k of ['q', 'country', 'noielts']) $(k).value = ''; $('sort').value = 'match'; kind = 'fund'; fresh(); toStep(0); try { sessionStorage.removeItem(LOOKING); } catch {} };
+const forgetLook = () => { $('joinForm').reset(); joinNew = false; $('myName').value = ''; $('who').textContent = ''; $('pwUser').value = ''; $('pwForm').reset(); for (const k of ['q', 'country', 'noielts']) $(k).value = ''; $('sort').value = 'match'; kind = 'fund'; fresh(); toStep(0); try { sessionStorage.removeItem(LOOKING); } catch {} };
 async function openLetter(id) { $('lWhy').value = typedL.why[id] || ''; letterOf = PROGRAMMES.find(s => s.id === id); $('lFor').textContent = `${letterOf.name}, ${letterOf.uni}` + (demo ? '. This uses the example student’s details.' : known ? '' : '. Add your details first, and we fill in more for you.'); $('lMsg').textContent = ''; $('lYes').checked = false; $('lGo').disabled = true; drawLetter(); $('lAi').hidden = !(aiOn && user); openWindow('letter');
   if (online && user && aiOn === null) try { aiOn = (await api('GET', 'letter')).on; $('lAi').hidden = !(aiOn && user); } catch {} }
 for (const id of ['lWhy', 'lDid', 'lGoal']) $(id).addEventListener('input', () => { keepTyped(); if (fuller) $('lMsg').textContent = 'This is the simple outline again, with your new words.'; drawLetter(); });

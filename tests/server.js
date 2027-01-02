@@ -100,6 +100,20 @@ const at = (y, m, d) => new Date(Date.UTC(y, m - 1, d, 7));
   const many = (await Promise.all(Array.from({ length: 16 }, (_, i) => enter('guess number ' + i)))).map(r => r.s); assert.ok(many.filter(x => x === 401).length <= 10); assert.equal((await enter(good)).s, 429);
   await query(`update tries set created = now() - interval '16 minutes'`); const last = await enter(good); assert.equal(last.s, 200); ada = back.c; again.c = last.c;
 
+  // Registering with a name, email and password
+  { const pw = 'Quiet lake horse 5', join = b => call('POST', 'login', { email: 'new@example.com', name: '  Ama \u202e  Mensah ', password: pw, ...b }), open = key => call('POST', 'verify', { token: linkIn(mails.at(-1)), key }), clear = () => query('delete from logins');
+    for (const bad of [{ name: ' ' }, { name: 5 }, { password: 'short' }, { password: undefined }, { email: 'x' }]) assert.equal((await join(bad)).s, 400);
+    const r = await join(); assert.equal(r.s, 200); assert.ok(!(await query("select 1 from users where email = 'new@example.com'")).length, 'nothing is made before the email is confirmed'); assert.match(mails.at(-1).text, /Confirm your email/); assert.ok(!/Ama|Quiet/.test(mails.at(-1).text));
+    assert.ok(!JSON.stringify(await query('select * from logins')).includes(pw)); const v = await open(r.d.key); assert.deepEqual([v.d.made, v.d.user.name, v.d.user.hasPassword], [true, 'Ama Mensah', true]); assert.equal((await enter(pw, 'new@example.com')).s, 200);
+    assert.equal((await query('select count(*)::int n from logins where pass is not null'))[0].n, 0);
+    // The email already has an account: same answer, and its name and password stay
+    await clear(); const o = await join({ name: 'Other', password: 'Loud river cat 6' }); assert.deepEqual([o.s, Object.keys(o.d)], [200, Object.keys(r.d)]); assert.match(mails.at(-1).text, /sign-in link/); const w = await open(o.d.key); assert.deepEqual([w.d.made, w.d.user.name], [false, 'Ama Mensah']); assert.equal((await enter(pw, 'new@example.com')).s, 200); assert.equal((await enter('Loud river cat 6', 'new@example.com')).s, 401);
+    // Someone registers with another person's email: the password they chose never works
+    await clear(); await join({ email: 'victim@example.com', password: 'Loud river cat 6' }); const x = await open('y'.repeat(43)); assert.deepEqual([x.s, x.d.user.hasPassword], [200, false]); assert.equal((await enter('Loud river cat 6', 'victim@example.com')).s, 401);
+    // Changing the name
+    assert.equal((await call('PUT', 'account', { name: 'Kofi' }, v.c)).d.user.name, 'Kofi'); assert.equal((await call('PUT', 'account', { name: '  ' }, v.c)).s, 400); assert.equal((await call('PUT', 'account', { remind: true }, v.c)).d.user.name, 'Kofi'); assert.equal((await call('PUT', 'account', { name: 'x'.repeat(90) }, v.c)).d.user.name.length, 40);
+    await query("delete from users where email <> 'ada@example.com'"); await clear(); }
+
   // Sign out and delete
   await call('POST', 'account', {}, ada); assert.equal((await call('GET', 'account', null, ada)).d.user, null);
   assert.equal((await call('DELETE', 'account', {}, again.c)).s, 200);

@@ -1,4 +1,4 @@
-const { route, hash, cleanSaved, cleanDetails, cookie, sid, currentUser, view } = require('../lib/http.js');
+const { route, hash, cleanSaved, cleanDetails, cleanName, cookie, sid, currentUser, view } = require('../lib/http.js');
 const { query } = require('../lib/db.js');
 const { isExample } = require('../example.js');
 // The example student's details are never saved to an account, whatever a page sends. Details that are already there stay until the student answers.
@@ -9,8 +9,9 @@ module.exports = route({
   PUT: member(async (req, res, u) => {
     // Only what was sent changes, so two requests at once cannot undo each other
     const { saved, remind } = req.body, details = real(cleanDetails(req.body.details), u.details);
-    const [n] = await query('update users set saved = coalesce($2::jsonb, saved), remind = coalesce($3::boolean, remind), details = coalesce($4::jsonb, details) where id = $1 returning *',
-      [u.id, Array.isArray(saved) ? JSON.stringify(cleanSaved(saved)) : null, typeof remind === 'boolean' ? remind : null, details && JSON.stringify(details)]);
+    const name = cleanName(req.body.name); if (req.body.name !== undefined && !name) return res.status(400).json({ error: 'Enter your name.' });
+    const [n] = await query('update users set saved = coalesce($2::jsonb, saved), remind = coalesce($3::boolean, remind), details = coalesce($4::jsonb, details), name = coalesce($5, name) where id = $1 returning *',
+      [u.id, Array.isArray(saved) ? JSON.stringify(cleanSaved(saved)) : null, typeof remind === 'boolean' ? remind : null, details && JSON.stringify(details), name || null]);
     res.status(200).json({ user: view({ ...n, fresh: u.fresh }) });
   }),
   // Sign out

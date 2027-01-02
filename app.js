@@ -28,13 +28,13 @@ $('place').innerHTML = '<option value="all">Everywhere</option>' + Object.keys(R
 $('about').textContent = `${PROGRAMMES.length} programmes, list updated ${CHECKED}. Rules and dates change, so confirm on the official page before you apply or pay any fee.`;
 
 const inputs = [...$('form').querySelectorAll('input,select')], sets = [...$('form').querySelectorAll('fieldset')];
-let started = false, saved = [], tab = 'open', touched = false, page = 'home', step = 0, find = '', picked = [], courses = [], plans = {}, allSteps = false, bTab = 'todo', sure = false;
+let started = false, saved = [], tab = 'open', touched = false, page = 'home', step = 0, find = '', picked = [], plans = {}, allSteps = false, bTab = 'todo', sure = false;
 // The demo keeps the student's own details here while the example is on the page. Nothing from the demo is ever stored or sent
 let demo = false, real = null;
 const listed = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0] || '';
 // Saved answers that the form cannot show, such as a country that is not in our list. They stay saved until the student gives a new answer
 let held = {};
-// Saved by the transcript part, which is gone. Nothing uses these answers or `courses` now, but they stay saved: we never clear a student's data without asking
+// Saved by the transcript part, which is gone. Nothing uses these answers now, but they stay saved: we never clear a student's data without asking
 const GONE = ['span', 'units']; let old = {};
 // What is kept in this browser
 const read = k => { try { return JSON.parse(localStorage.getItem(KEY + k)); } catch { return null; } }, write = (k, x) => { try { x ? localStorage.setItem(KEY + k, JSON.stringify(x)) : localStorage.removeItem(KEY + k); } catch {} };
@@ -55,7 +55,7 @@ for (const [[id]] of LIMITS) { const e = $(id); if (id === 'grade') { e.setAttri
   const m = document.createElement('small'); m.className = 'err'; m.id = 'err-' + id; m.hidden = true; e.after(m); e.setAttribute('aria-describedby', [e.getAttribute('aria-describedby'), m.id].filter(Boolean).join(' ')); }
 const good = {}; // The last right value of each field. A wrong one is never saved or used.
 const settle = () => { for (const [ids, wrong] of LIMITS) if (!wrong()) for (const id of ids) good[id] = $(id).value; };
-const state = () => (settle(), { v: { ...old, ...Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.id in held && e.value === EMPTY[e.id] ? held[e.id] : good[e.id] ?? e.value])) }, saved, touched, picked, courses, plans, ...(sure && { sure }) });
+const state = () => (settle(), { v: { ...old, ...Object.fromEntries(inputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.id in held && e.value === EMPTY[e.id] ? held[e.id] : good[e.id] ?? e.value])) }, saved, touched, picked, plans, ...(sure && { sure }) });
 let EMPTY = {}; settle(); const blank = JSON.stringify(state()); EMPTY = JSON.parse(blank).v;
 // What we need before we can say anything about a match. The rest can stay empty, and we then ask the student to confirm that rule
 const NEED = [['level', 'the level you are applying for', 1], ['field', 'your course area', 1], ['studied', 'where you studied', 1], ['taught', 'if your school taught in English', 1], ['nat', 'your nationality', 2]];
@@ -74,20 +74,22 @@ const load = d => { if (!d?.v) return;
   old = Object.fromEntries(GONE.filter(k => k in v).map(k => [k, v[k]]));
   held = {}; const hold = id => { if (d.v[id] !== EMPTY[id]) held[id] = d.v[id]; $(id).value = EMPTY[id]; };
   for (const e of inputs) { e.type === 'checkbox' ? e.checked = d.v[e.id] : e.value = d.v[e.id]; if (e.matches('select') && e.selectedIndex < 0) hold(e.id); }
-  saved = d.saved || []; touched = !!d.touched; sure = !!d.sure; picked = (d.picked || []).filter(c => COUNTRIES.includes(c)); courses = d.courses || []; plans = d.plans || {};
+  saved = d.saved || []; touched = !!d.touched; sure = !!d.sure; picked = (d.picked || []).filter(c => COUNTRIES.includes(c)); plans = d.plans || {};
   // Wrong numbers saved before these checks existed are not used, but they are not cleared either
   for (const [ids, wrong] of LIMITS) if (wrong()) { hold(ids[0]); if (wrong()) ids.slice(1).forEach(hold); }
   settle(); };
 const store = () => { if (demo) return; try { localStorage.setItem(KEY, JSON.stringify(state())); } catch {} };
+// Course lists from the old transcript part are deleted from this device too
+for (const k of ['', '-other']) { const d = read(k); if (d?.courses) { delete d.courses; write(k, d); } }
 try { load(JSON.parse(localStorage.getItem(KEY))); } catch {}
 
-const filled = d => !!d?.v && (d.courses?.length > 0 || inputs.some(e => (d.v[e.id] ?? EMPTY[e.id]) !== EMPTY[e.id]));
+const filled = d => !!d?.v && inputs.some(e => (d.v[e.id] ?? EMPTY[e.id]) !== EMPTY[e.id]);
 // Puts `top` over `under`. An empty answer never replaces a filled one. A grade or score moves together with its scale
 function over(top, under) {
   const v = { ...EMPTY, ...under.v }, has = k => (top.v[k] ?? EMPTY[k]) !== EMPTY[k], sets = [['grade', 'scale', 'best', 'pass'], ['toefl', 'tscale']];
   for (const e of inputs) if (has(e.id) && !sets.some(s => s.includes(e.id))) v[e.id] = top.v[e.id];
   for (const s of sets) if (has(s[0]) || v[s[0]] === EMPTY[s[0]]) for (const k of s) if (has(k)) v[k] = top.v[k];
-  return { ...under, ...top, v, courses: top.courses?.length ? top.courses : under.courses || [], picked: top.picked?.length ? top.picked : under.picked || [] };
+  return { ...under, ...top, v, picked: top.picked?.length ? top.picked : under.picked || [] };
 }
 let online = false, user = null, timer;
 const num = id => { const v = good[id] ?? $(id).value; return v === '' ? NaN : +v; };
@@ -99,7 +101,7 @@ const profile = () => ({ nat: $('nat').value, age: num('age') || 0, level: $('le
 let known = false;
 const knows = () => demo || (!lacking().length && (touched || !!user));
 // An account from before this check can hold the example's details. Only the student can say if they are theirs
-const doubt = () => { if (!user || demo || sure) return false; const { v } = state(); return isExample({ v, courses }) || (!touched && inputs.some(e => v[e.id] !== EMPTY[e.id])); };
+const doubt = () => { if (!user || demo || sure) return false; const { v } = state(); return isExample({ v }) || (!touched && inputs.some(e => v[e.id] !== EMPTY[e.id])); };
 const item = c => `<li class="${c.state}"><b>${KEYS[c.state]}</b><span>${esc(c.text)}</span></li>`;
 const left = d => d < 0 ? 'Closed' : d === 0 ? 'Closes today' : d === 1 ? 'day left' : 'days left';
 const day = iso => `${+iso.slice(8)} ${MON[iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
@@ -537,20 +539,20 @@ async function api(method, path, body) {
 const lost = e => { if (e.status === 401) { user = null; note('Please sign in again to keep your changes saved.'); draw(); } };
 let queue = Promise.resolve();
 // What goes to the account. Never the demo. While we wait for “Are these details yours?”, the account keeps the details it has
-const mine = () => { const { saved, ...details } = demo ? real : state(); if (!demo && doubt()) { const had = user.details || { ...JSON.parse(blank) }; return { saved, details: { v: had.v, touched: had.touched, courses: had.courses, picked: details.picked, plans: details.plans } }; } return { saved, details }; };
+const mine = () => { const { saved, ...details } = demo ? real : state(); if (!demo && doubt()) { const had = user.details || { ...JSON.parse(blank) }; return { saved, details: { v: had.v, touched: had.touched, picked: details.picked, plans: details.plans } }; } return { saved, details }; };
 let edits = 0;
 const save = () => { clearTimeout(timer); timer = null; return queue = queue.then(() => { const n = edits; return api('PUT', 'account', mine()).then(d => { if (user?.email === d.user.email) user.details = d.user.details; if (edits === n) flag(false); }); }).catch(lost); };
 const push = () => { if (demo) return; edits++; if (user || owner()) flag(true); if (!user) return; clearTimeout(timer); timer = setTimeout(save, 600); };
 addEventListener('pagehide', () => { if (timer) save(); });
 const show = d => { load(JSON.parse(JSON.stringify(d))); };
-const same = (a, b) => { const f = d => JSON.stringify([Object.entries(d.v).filter(([k]) => !GONE.includes(k)).sort(), [...d.picked].sort(), d.courses.map(c => [c.code, c.title, c.units, c.subject])]); return f(a) === f(b); };
+const same = (a, b) => { const f = d => JSON.stringify([Object.entries(d.v).filter(([k]) => !GONE.includes(k)).sort(), [...d.picked].sort()]); return f(a) === f(b); };
 // The demo: the example's details stay in this page only. Leaving it brings back what the student has on this device
 const DEMO = KEY + '-demo', demoFlag = on => { try { on ? sessionStorage.setItem(DEMO, '1') : sessionStorage.removeItem(DEMO); } catch {} };
 const fresh = () => { opened = new Set(); wiReset(); limit = PER; slide = 0; tab = 'open'; bTab = 'todo'; toast(''); };
 function demoOn() {
   if (demo) return; if (timer) save();
   real = state(); demo = true; demoFlag(true); typedL = { why: {} }; $('lDid').value = $('lGoal').value = '';
-  show({ v: { ...EXAMPLE }, touched: true, saved: [], picked: [], courses: [], plans: {} }); toStep(0); fresh(); draw();
+  show({ v: { ...EXAMPLE }, touched: true, saved: [], picked: [], plans: {} }); toStep(0); fresh(); draw();
 }
 function demoOff() {
   if (!demo) return; const back = read('') || real; demo = false; real = null; demoFlag(false); recallTyped();
@@ -573,7 +575,7 @@ async function refresh() { if (document.hidden || !user || demo) return; if (uns
 document.addEventListener('visibilitychange', refresh);
 // “Are these details yours?” Nothing is cleared before the student answers
 $('doubtY').onclick = () => { sure = touched = true; store(); push(); draw(); toast('<span>Thank you. Your details stay as they are.</span>'); focusPage(); };
-$('doubtN').onclick = () => { show({ ...state(), v: {}, touched: false, courses: [] }); store(); push(); draw(); toast('<span>Cleared. Your bookmarks are still here.</span><div><a class="btn light" href="#profile">Add my details</a></div>'); focusPage(); };
+$('doubtN').onclick = () => { show({ ...state(), v: {}, touched: false }); store(); push(); draw(); toast('<span>Cleared. Your bookmarks are still here.</span><div><a class="btn light" href="#profile">Add my details</a></div>'); focusPage(); };
 $('useOther').onclick = () => { const o = read('-other'); if (o) { show({ ...over(o, doubt() ? { v: {} } : state()), touched: true, saved, plans }); store(); push(); } write('-other'); note('Your account now has the details from this device.'); draw(); };
 $('dropOther').onclick = () => { write('-other'); note('Kept the details from your account.'); draw(); };
 async function connect() {

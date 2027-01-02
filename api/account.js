@@ -2,7 +2,7 @@ const { route, hash, cleanSaved, cleanDetails, cookie, sid, currentUser, view } 
 const { query } = require('../lib/db.js');
 const { isExample } = require('../example.js');
 // The example student's details are never saved to an account, whatever a page sends. Details that are already there stay until the student answers.
-const real = (d, had) => !d || d.sure || !isExample(d) || isExample(had) ? d : { v: {}, touched: false, courses: [], ...had, picked: d.picked, plans: d.plans };
+const real = (d, had) => !d || d.sure || !isExample(d) || isExample(had) ? d : { v: {}, touched: false, ...had, picked: d.picked, plans: d.plans };
 const member = f => async (req, res) => { const u = await currentUser(req); return u ? f(req, res, u) : res.status(401).json({ error: 'Please sign in again.' }); };
 module.exports = route({
   async GET(req, res) { res.status(200).json({ user: view(await currentUser(req)) }); },

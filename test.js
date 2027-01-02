@@ -97,8 +97,8 @@ console.log('all passed',L.length,'entries;',m.search(L,p,now).map(x=>x.s.id+':'
   const mail = require('./lib/mail.js').reminder({ email: 'a@example.com', unsub: 'x' }, [{ s: of('cam-mcf'), part: 'Application', days: 3 }, { s: of('dtu'), days: 7 }]); a.equal(mail.text.match(/IELTS later/g).length, 1); }
 
 // The example student: only an exact copy counts, and the neutral rules never speak about the visitor
-{ const { EXAMPLE, isExample } = require('./example.js'), ex = { v: { ...EXAMPLE }, touched: false, courses: [] };
-  a.ok(isExample(ex)); a.ok(isExample({ ...ex, touched: true, picked: ['Germany'] })); for (const d of [null, {}, { v: {} }, { v: { ...EXAMPLE, grade: '3.3' } }, { v: { ...EXAMPLE, 'd-cv': true } }, { ...ex, courses: [{ title: 'Maths' }] }]) a.ok(!isExample(d));
+{ const { EXAMPLE, isExample } = require('./example.js'), ex = { v: { ...EXAMPLE }, touched: false };
+  a.ok(isExample(ex)); a.ok(isExample({ ...ex, touched: true, picked: ['Germany'] })); for (const d of [null, {}, { v: {} }, { v: { ...EXAMPLE, grade: '3.3' } }, { v: { ...EXAMPLE, 'd-cv': true } }]) a.ok(!isExample(d));
   const { cleanDetails } = require('./lib/http.js'); a.ok(isExample(cleanDetails(ex))); a.equal(cleanDetails({ ...ex, sure: true }).sure, true); a.ok(!('sure' in cleanDetails({ ...ex, sure: 'x' })));
   for (const s of L) { const r = m.rulesOf(s); a.ok(r.length && r.every(x => x && !/undefined|NaN|\[object|null/.test(x)), s.id); a.ok(!/you have (it|enough|about|a )|Your grade is|Your English score|Your degree/i.test(r.filter(x => !(s.ask || []).includes(x)).join(' ')), s.id); a.ok(m.englishShort(s)); }
   a.equal(m.match(L.find(s => s.rules.work && !s.rules.nat), { ...p, years: null }).checks.find(c => /hours of work/.test(c.text)).state, 'ask'); }

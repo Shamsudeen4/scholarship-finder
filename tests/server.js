@@ -42,14 +42,14 @@ const at = (y, m, d) => new Date(Date.UTC(y, m - 1, d, 7));
   const det = { v: { nat: 'Kenya', grade: '4.1', 't-ielts': true, __proto__x: 1, bad: { a: 1 }, long: 'x'.repeat(500) }, touched: true, picked: ['Germany', 5], courses: [{ code: 'CSC1', title: 'Maths \u0000<b>', units: 3, subject: 'maths', extra: 1 }, null], plans: { 'em-maia': { from: '2027-01-01', done: ['send', 'hack'], applied: '2027-01-02', result: 'interview', x: 1 }, 'em-ediss': { from: '2027-01-01', done: [], applied: '2027-01-02', result: 'hack' }, nope: { from: '2027-01-01', done: [] }, 'cw-shared': { from: 'x' } }, junk: 1 };
   assert.equal((await call('PUT', 'account', { details: det })).s, 401);
   const kept = (await call('PUT', 'account', { details: det }, ada)).d.user; assert.equal(kept.saved.length, 3);
-  assert.deepEqual(kept.details, { v: { nat: 'Kenya', grade: '4.1', 't-ielts': true, long: 'x'.repeat(60) }, touched: true, picked: ['Germany'], courses: [{ code: 'CSC1', title: 'Maths <b>', units: 3, subject: 'maths' }, { code: '', title: '', units: null, subject: 'other' }], plans: { 'em-maia': { from: '2027-01-01', done: ['send'], applied: '2027-01-02', result: 'interview' }, 'em-ediss': { from: '2027-01-01', done: [] } } });
+  assert.deepEqual(kept.details, { v: { nat: 'Kenya', grade: '4.1', 't-ielts': true, long: 'x'.repeat(60) }, touched: true, picked: ['Germany'], plans: { 'em-maia': { from: '2027-01-01', done: ['send'], applied: '2027-01-02', result: 'interview' }, 'em-ediss': { from: '2027-01-01', done: [] } } });
   for (const bad of ['x', [], null, 5]) assert.deepEqual((await call('PUT', 'account', { details: bad }, ada)).d.user.details, kept.details);
   assert.deepEqual((await call('GET', 'account', null, ada)).d.user.details, kept.details);
   await Promise.all([call('PUT', 'account', { saved: ['em-ediss', 'em-maia', 'cw-shared'] }, ada), call('PUT', 'account', { remind: true }, ada)]); assert.deepEqual((await call('GET', 'account', null, ada)).d.user.details, kept.details);
 
   // The example student's details are never saved to an account, unless the student said they are theirs. Plans still arrive
-  { const { EXAMPLE } = require('../example.js'), ex = { v: { ...EXAMPLE }, touched: false, picked: [], courses: [], plans: { 'em-ediss': { from: '2026-12-31', done: [] } } }, put = d => call('PUT', 'account', { details: d }, ada).then(r => r.d.user.details), was = kept.details;
-    for (const touched of [false, true]) { const d = await put({ ...ex, touched }); assert.deepEqual([d.v, d.touched, d.courses], [was.v, was.touched, was.courses]); assert.ok(d.plans['em-ediss']); }
+  { const { EXAMPLE } = require('../example.js'), ex = { v: { ...EXAMPLE }, touched: false, picked: [], plans: { 'em-ediss': { from: '2026-12-31', done: [] } } }, put = d => call('PUT', 'account', { details: d }, ada).then(r => r.d.user.details), was = kept.details;
+    for (const touched of [false, true]) { const d = await put({ ...ex, touched }); assert.deepEqual([d.v, d.touched], [was.v, was.touched]); assert.ok(d.plans['em-ediss']); }
     await query('update users set details = null where email = $1', ['ada@example.com']); assert.deepEqual((await put(ex)).v, {}, 'a new account stays empty');
     assert.equal((await put({ ...ex, sure: true })).v.nat, 'Bangladesh'); assert.equal((await put(ex)).v.nat, 'Bangladesh', 'details that are already there are not cleared'); await put(was); }
 
